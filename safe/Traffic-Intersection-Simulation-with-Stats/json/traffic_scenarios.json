@@ -1,0 +1,29 @@
+{
+  "low": {
+    "label": "Low",
+    "arrivals_per_second": {
+      "right": 0.10,
+      "down": 0.05,
+      "left": 0.10,
+      "up": 0.05
+    }
+  },
+  "medium": {
+    "label": "Medium",
+    "arrivals_per_second": {
+      "right": 0.25,
+      "down": 0.10,
+      "left": 0.25,
+      "up": 0.10
+    }
+  },
+  "high": {
+    "label": "High",
+    "arrivals_per_second": {
+      "right": 2.00,
+      "down": 1.00,
+      "left": 1.50,
+      "up": 0.50
+    }
+  }
+}

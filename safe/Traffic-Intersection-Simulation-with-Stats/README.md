@@ -1,0 +1,77 @@
+<p align="center">
+ <img height=350px src="./simulation-output.png" alt="Simulation output">
+</p>
+
+<h1 align="center">Traffic Intersection Simulation with Stats</h1>
+
+<div align="center">
+
+[![Python version](https://img.shields.io/badge/python-3.1+-blue.svg)](https://www.python.org/downloads/)
+[![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](https://opensource.org/licenses/MIT)
+
+<h4>A Pygame-based traffic management system with a model-selection launcher and a traffic intersection simulation. The C-Fixed Signal model supports configurable Poisson vehicle arrivals; Deep Q-Learning and Webster are marked as coming soon.</h4>
+
+</div>
+
+-----------------------------------------
+### Features added:
+
+* `Model selection` - Launch into fullscreen and select C-Fixed Signal, Deep Q-Learning, or Webster, then choose a low, medium, or high traffic scenario and enter a simulation duration. C-Fixed Signal runs the simulation; Deep Q-Learning and Webster show a "Yet to be developed" notice after these selections and return to model selection.
+* `Poisson arrivals` - Vehicles arrive independently for each approach using Poisson-distributed counts each second. Scenario rates (cars per second for right, down, left, and up travel directions) are editable in `json/traffic_scenarios.json`.
+* `Vehicle counts` - The number of vehicles that have crossed the intersection is displayed adjacent to each traffic signal for each direction.
+* `Live statistics` - Click `Show stats` during the simulation to open a side panel with elapsed time, average arrivals per second, average queue length, average wait, throughput, and vehicles passed. Metrics update once per second using running totals rather than retaining a time-series history.
+* `Simulation speed` - Drag the speed slider in the upper-left corner to run the simulation from 1x to 30x speed (default 1x). Signal phases, Poisson arrivals, elapsed time, live statistics, and vehicle movement all advance together; rendering remains capped at 60 FPS.
+* `Time Elapsed` - The time elapsed since the start of the simulation is displayed at the top right.
+* `Simulation duration and results` - Enter a positive duration in simulated seconds before starting. When the run completes, the application stays open on a final-statistics page; close the window or press Esc to exit.
+* `Printing timers on Terminal` - The timer values of all signals are printed about once per real-world second, even when the simulation is fast-forwarded.
+* `Printing cumulative statistics` - Statistics like direction-wise vehicle counts, total vehicles, and simulation time are printed on the Terminal at the end of the simulation, as shown in the image below.
+
+<p align="center">
+ <img height=150px src="./stats.png" alt="Stats">
+</p>
+
+Find a step-by-step guide to build this simulation [here](https://towardsdatascience.com/traffic-intersection-simulation-using-pygame-689d6bd7687a).
+
+------------------------------------------
+### Demo
+
+The video below shows the final output of the simulation.
+
+<p align="center">
+    <img src="./Demo.gif">
+</p>
+
+------------------------------------------
+### Prerequisites
+
+[Python 3.1+](https://www.python.org/downloads/)
+
+------------------------------------------
+### Installation
+
+ * Step I: Clone the Repository
+```sh
+      $ git clone https://github.com/mihir-m-gandhi/Traffic-Intersection-Simulation-with-Stats
+```
+  * Step II: Install the required packages
+```sh
+      # On the terminal, move into Traffic-Intersection-Simulation-with-Stats directory
+      $ cd Traffic-Intersection-Simulation-with-Stats
+      $ pip install pygame
+```
+* Step III: Run the code to open the model-selection screen
+```sh
+      # To open the launcher and select a model
+      $ python simulation.py
+```
+
+Edit `json/traffic_scenarios.json` to customize per-approach arrival rates. The low, medium, and high presets use the same rates as the Smart Traffic Signal Control project; the C-Fixed Signal's phase timing, vehicle types, lane selection, and turning behavior remain unchanged.
+
+------------------------------------------
+### Author
+
+Mihir Gandhi - [mihir-m-gandhi](https://github.com/mihir-m-gandhi)
+
+------------------------------------------
+### License
+This project is licensed under the MIT - see the [LICENSE](./LICENSE) file for details.
