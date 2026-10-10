@@ -3,7 +3,7 @@ from functools import lru_cache
 
 import pygame
 
-def drawLiveStats(displaySurface, sceneSurface, stats, scenarioLabel, showStats, toggleRect, metrics):
+def drawLiveStats(displaySurface, sceneSurface, scenarioLabel, showStats, toggleRect, metrics):
     screenWidth, screenHeight = displaySurface.get_size()
     buttonColor = (35, 113, 219)
     buttonHoverColor = (27, 91, 185)
@@ -143,9 +143,11 @@ def drawSpeedControl(displaySurface, panelRect, trackRect, speedMultiplier):
     pygame.draw.circle(displaySurface, (250, 252, 255), (knobX, trackRect.centery), 9)
     pygame.draw.circle(displaySurface, (63, 145, 255), (knobX, trackRect.centery), 5)
 
+@lru_cache(maxsize=8)
 def getUiFont(size, bold=False):
     return pygame.font.SysFont("segoeui", size, bold=bold)
 
+@lru_cache(maxsize=128)
 def renderUiText(text, size, color, bold=False):
     return getUiFont(size, bold).render(text, True, color)
 
@@ -155,7 +157,7 @@ def parseRunDuration(value):
     duration = int(value)
     return duration if duration > 0 else None
 
-def runDurationSelection():
+def runDurationSelection(titleText="Set simulation duration", maxDurationSeconds=None):
     displaySurface = pygame.display.get_surface()
     clock = pygame.time.Clock()
     durationText = ""
@@ -170,6 +172,11 @@ def runDurationSelection():
     panelRect.center = (screenWidth // 2, screenHeight // 2)
     inputRect = pygame.Rect(panelRect.x + 72, panelRect.y + 156, 456, 62)
     startRect = pygame.Rect(panelRect.x + 155, panelRect.y + 268, 290, 56)
+    subtitleText = (
+        f"200 vehicles are preloaded per minute (up to {maxDurationSeconds} seconds)."
+        if maxDurationSeconds is not None
+        else "How many simulated seconds should this run?"
+    )
 
     while True:
         for event in pygame.event.get():
@@ -185,28 +192,28 @@ def runDurationSelection():
                     errorMessage = ""
                 elif event.key in (pygame.K_RETURN, pygame.K_KP_ENTER):
                     duration = parseRunDuration(durationText)
-                    if duration is not None:
+                    if duration is not None and (
+                        maxDurationSeconds is None or duration <= maxDurationSeconds
+                    ):
                         return duration
-                    errorMessage = "Enter a whole number of seconds greater than zero."
+                    errorMessage = durationErrorMessage(maxDurationSeconds)
                 elif event.unicode in "0123456789" and len(durationText) < 8:
                     durationText += event.unicode
                     errorMessage = ""
             if event.type == pygame.MOUSEBUTTONDOWN and event.button == 1:
                 if startRect.collidepoint(event.pos):
                     duration = parseRunDuration(durationText)
-                    if duration is not None:
+                    if duration is not None and (
+                        maxDurationSeconds is None or duration <= maxDurationSeconds
+                    ):
                         return duration
-                    errorMessage = "Enter a whole number of seconds greater than zero."
+                    errorMessage = durationErrorMessage(maxDurationSeconds)
 
         displaySurface.fill(backgroundColor)
         pygame.draw.rect(displaySurface, card, panelRect, border_radius=22)
-        title = renderUiText("Set simulation duration", 30, ink, True)
+        title = renderUiText(titleText, 26 if len(titleText) > 24 else 30, ink, True)
         displaySurface.blit(title, title.get_rect(center=(panelRect.centerx, panelRect.y + 68)))
-        subtitle = renderUiText(
-            "How many simulated seconds should this run?",
-            17,
-            muted,
-        )
+        subtitle = renderUiText(subtitleText, 15 if maxDurationSeconds is not None else 17, muted)
         displaySurface.blit(subtitle, subtitle.get_rect(center=(panelRect.centerx, panelRect.y + 111)))
         pygame.draw.rect(displaySurface, (255, 255, 255), inputRect, border_radius=10)
         pygame.draw.rect(displaySurface, accent, inputRect, width=2, border_radius=10)
@@ -227,6 +234,11 @@ def runDurationSelection():
             )
         pygame.display.flip()
         clock.tick(60)
+
+def durationErrorMessage(maxDurationSeconds):
+    if maxDurationSeconds is not None:
+        return f"Enter a whole number from 1 to {maxDurationSeconds} seconds."
+    return "Enter a whole number of seconds greater than zero."
 
 def showModelNotReady(modelName, scenarioName, runDurationSeconds):
     displaySurface = pygame.display.get_surface()
@@ -296,7 +308,6 @@ def runLauncher(trafficScenarios):
     ink = (26, 39, 61)
     muted = (112, 126, 148)
     accent = (39, 112, 228)
-    accentHover = (29, 92, 199)
     card = (255, 255, 255)
     border = (226, 232, 241)
     softBlue = (239, 245, 255)
@@ -307,7 +318,6 @@ def runLauncher(trafficScenarios):
     headingFont = pygame.font.SysFont("segoeui", 25, bold=True)
     statusFont = pygame.font.SysFont("segoeui", 10, bold=True)
     dropdownRect = pygame.Rect(530, 360, 490, 58)
-    compareRect = pygame.Rect(530, 565, 490, 56)
     dropdownOpen = False
     noticeOpen = False
     scenarioSelectionOpen = False
@@ -368,13 +378,8 @@ def runLauncher(trafficScenarios):
                     if selectedOption is not None:
                         selectedModel = selectedOption
                         scenarioSelectionOpen = True
-                    elif not dropdownRect.collidepoint(eventPosition):
-                        if compareRect.collidepoint(eventPosition):
-                            noticeOpen = True
                 elif dropdownRect.collidepoint(eventPosition):
                     dropdownOpen = True
-                elif compareRect.collidepoint(eventPosition):
-                    noticeOpen = True
 
         displaySurface.fill(background)
         screen.fill(background)
@@ -447,9 +452,6 @@ def runLauncher(trafficScenarios):
                 statusColor = (24, 137, 93) if index == 0 else muted
                 drawText(status, statusFont, statusColor, (row.right - 116, row.y + 15))
 
-        compareColor = accentHover if compareRect.collidepoint(mousePosition) else accent
-        pygame.draw.rect(screen, compareColor, compareRect, border_radius=12)
-        drawText("Compare models", font, (255, 255, 255), compareRect.center, centered=True)
         drawText("Deep Q-Learning and Webster are coming soon.", smallFont, muted, (530, 640))
 
         if noticeOpen:

@@ -17,3 +17,9 @@ git add .
 git commit -m "hi" 
 
 if u want ot learn more about htis u can visit https://chat.deepseek.com/share/ozg1x9iouqq4v0n83a
+
+3)if u want to enter the python environment sandbox then if the terminal is starting with PS then use :-
+    .\.venv\Scripts\Activate.ps1 
+
+    *if u want to create environment then you should type  :- python -m venv .venv 
+    *if u want to exit the environment then type :- deactivate

@@ -20,10 +20,10 @@
   "high": {
     "label": "High",
     "arrivals_per_second": {
-      "right": 2.00,
-      "down": 1.00,
-      "left": 1.50,
-      "up": 0.50
+      "right": 0.40,
+      "down": 0.20,
+      "left": 0.40,
+      "up": 0.20
     }
   }
 }

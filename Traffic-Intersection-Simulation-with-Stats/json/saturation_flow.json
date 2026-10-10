@@ -1,0 +1,10 @@
+{
+  "direction": "right",
+  "duration_seconds": 400,
+  "spawned_vehicles": 1333,
+  "vehicles_passed": 980,
+  "saturation_flow_vehicles_per_second": 2.45,
+  "speed_multiplier": 30,
+  "arrival_spawning_enabled": false,
+  "signal_mode": "forced_green"
+}

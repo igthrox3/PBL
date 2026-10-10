@@ -1,6 +1,9 @@
 import pygame
 
-from models.fixed_cycle import loadTrafficScenarios, runSimulation
+from models.fixed_cycle import (
+    loadTrafficScenarios,
+    runSimulation,
+)
 from screens.screens import runDurationSelection, runLauncher, showModelNotReady
 
 
@@ -9,10 +12,11 @@ def main():
     trafficScenarios = loadTrafficScenarios()
     while True:
         selectedModel, selectedScenario = runLauncher(trafficScenarios)
-        selectedDuration = runDurationSelection()
         if selectedModel == "C-Fixed Signal":
+            selectedDuration = runDurationSelection()
             runSimulation(selectedScenario, selectedDuration)
         else:
+            selectedDuration = runDurationSelection()
             showModelNotReady(
                 selectedModel,
                 selectedScenario,

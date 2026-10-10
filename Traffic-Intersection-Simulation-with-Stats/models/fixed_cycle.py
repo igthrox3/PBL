@@ -6,8 +6,8 @@ import math
 from pathlib import Path
 
 from screens.screens import (
-    drawFinalStats, drawLiveStats, drawSpeedControl,
-    speedSliderTrack, updateSpeedFromMouse,
+    drawFinalStats, drawLiveStats, drawSpeedControl, speedSliderTrack,
+    updateSpeedFromMouse,
 )
 
 # Default values of signal timers
@@ -62,6 +62,7 @@ simulationTime = 300
 timeElapsedCoods = (1100,50)
 vehicleCountTexts = ["0", "0", "0", "0"]
 vehicleCountCoods = [(480,210),(880,210),(880,550),(480,550)]
+vehicleImageCache = {}
 
 pygame.init()
 simulation = pygame.sprite.Group()
@@ -117,6 +118,13 @@ def poissonCount(rate):
         product *= random.random()
     return count - 1
 
+def loadVehicleImage(direction, vehicleClass):
+    imageKey = (direction, vehicleClass)
+    if imageKey not in vehicleImageCache:
+        imagePath = assetsDirectory / direction / (vehicleClass + ".png")
+        vehicleImageCache[imageKey] = pygame.image.load(str(imagePath))
+    return vehicleImageCache[imageKey]
+
 class TrafficSignal:
     def __init__(self, red, yellow, green):
         self.red = red
@@ -143,9 +151,8 @@ class Vehicle(pygame.sprite.Sprite):
         vehicles[direction][lane].append(self)
         self.index = len(vehicles[direction][lane]) - 1
         self.crossedIndex = 0
-        path = assetsDirectory / direction / (vehicleClass + ".png")
-        self.originalImage = pygame.image.load(str(path))
-        self.image = pygame.image.load(str(path))
+        self.originalImage = loadVehicleImage(direction, vehicleClass)
+        self.image = self.originalImage
 
         if(len(vehicles[direction][lane])>1 and vehicles[direction][lane][self.index-1].crossed==0):   
             if(direction=='right'):
@@ -472,14 +479,15 @@ def updateValues():
         else:
             signals[i].red-=1
 
-def spawnVehicle(direction):
+def spawnVehicle(direction, willTurn=None):
     vehicleTypeIndex = random.choice(allowedVehicleTypesList)
     laneNumber = random.randint(1, 2)
-    willTurn = 1 if random.randint(0, 99) < 40 else 0
+    if willTurn is None:
+        willTurn = 1 if random.randint(0, 99) < 40 else 0
     directionNumber = next(
         index for index, name in directionNumbers.items() if name == direction
     )
-    Vehicle(
+    return Vehicle(
         laneNumber,
         vehicleTypes[vehicleTypeIndex],
         directionNumber,
@@ -489,32 +497,38 @@ def spawnVehicle(direction):
 
 def spawnArrivals(arrivalRates):
     spawnedCount = 0
+    arrivalsByLane = {
+        direction: {1: 0, 2: 0} for direction in arrivalDirections
+    }
     for direction in arrivalDirections:
         arrivals = poissonCount(arrivalRates[direction])
         for _ in range(arrivals):
-            spawnVehicle(direction)
+            vehicle = spawnVehicle(direction)
+            arrivalsByLane[direction][vehicle.lane] += 1
         spawnedCount += arrivals
-    return spawnedCount
+    return spawnedCount, arrivalsByLane
 
 def isVehicleInQueue(vehicle):
-    if vehicle.crossed:
-        return False
+    return not vehicle.crossed
 
-    imageRect = vehicle.image.get_rect()
-    if vehicle.direction == "right":
-        return vehicle.x + imageRect.width <= stopLines[vehicle.direction]
-    elif vehicle.direction == "left":
-        return vehicle.x >= stopLines[vehicle.direction]
-    elif vehicle.direction == "down":
-        return vehicle.y + imageRect.height <= stopLines[vehicle.direction]
-    elif vehicle.direction == "up":
-        return vehicle.y >= stopLines[vehicle.direction]
-    return False
-
-def updateLiveStats(stats, spawnedCount):
+def updateLiveStats(stats, spawnedCount, arrivalsByLane):
     stats["elapsed_seconds"] += 1
     stats["total_arrivals"] += spawnedCount
     queueCounts = {direction: 0 for direction in arrivalDirections}
+    greenDirection = directionNumbers[currentGreen]
+    for direction in arrivalDirections:
+        for lane in (1, 2):
+            queue = min(
+                stats["lane_queues"][direction][lane]
+                + arrivalsByLane[direction][lane],
+                40,
+            )
+            if direction == greenDirection and currentYellow == 0 and queue > 0:
+                queue -= 1
+            stats["lane_queues"][direction][lane] = queue
+            queueCounts[direction] += queue
+        stats["queue_by_direction"][direction] += queueCounts[direction]
+
     for vehicle in simulation:
         if vehicle.crossed:
             if not vehicle.waitingStatsRecorded:
@@ -527,8 +541,6 @@ def updateLiveStats(stats, spawnedCount):
                 vehicle.waitingStatsRecorded = True
         elif isVehicleInQueue(vehicle):
             vehicle.waitingTimeSeconds += 1
-            queueCounts[vehicle.direction] += 1
-            stats["queue_by_direction"][vehicle.direction] += 1
 
     queueCount = sum(queueCounts.values())
     stats["queue_total"] += queueCount
@@ -539,9 +551,9 @@ def advanceSimulationTime(frameDelta, accumulator, arrivalRates, stats):
     accumulator += frameDelta * simulationSpeedMultiplier
     while accumulator >= 1:
         advanceSignalCycle()
-        spawnedCount = spawnArrivals(arrivalRates)
+        spawnedCount, arrivalsByLane = spawnArrivals(arrivalRates)
         timeElapsed += 1
-        updateLiveStats(stats, spawnedCount)
+        updateLiveStats(stats, spawnedCount, arrivalsByLane)
         if timeElapsed % simulationSpeedMultiplier == 0:
             printStatus()
         accumulator -= 1
@@ -581,6 +593,38 @@ def showStats():
             totalVehicles += vehicles[directionNumbers[i]]['crossed']
     print('Total vehicles passed:',totalVehicles)
     print('Total time:',timeElapsed)
+
+def resetSimulationState():
+    global vehicles, x, y, vehiclesTurned, vehiclesNotTurned
+    global currentGreen, currentYellow, nextGreen, timeElapsed
+    simulation.empty()
+    signals.clear()
+    vehicles = {
+        direction: {0: [], 1: [], 2: [], "crossed": 0}
+        for direction in arrivalDirections
+    }
+    x = {
+        "right": [0, 0, 0],
+        "down": [755, 727, 697],
+        "left": [1400, 1400, 1400],
+        "up": [602, 627, 657],
+    }
+    y = {
+        "right": [348, 370, 398],
+        "down": [0, 0, 0],
+        "left": [498, 466, 436],
+        "up": [800, 800, 800],
+    }
+    vehiclesTurned = {
+        direction: {1: [], 2: []} for direction in arrivalDirections
+    }
+    vehiclesNotTurned = {
+        direction: {1: [], 2: []} for direction in arrivalDirections
+    }
+    currentGreen = 0
+    currentYellow = 0
+    nextGreen = 1
+    timeElapsed = 0
 
 def runSimulation(scenarioName, runDurationSeconds):
     global allowedVehicleTypesList, currentGreen, currentYellow, nextGreen
@@ -622,6 +666,9 @@ def runSimulation(scenarioName, runDurationSeconds):
         "total_arrivals": 0,
         "queue_total": 0,
         "queue_samples": 0,
+        "lane_queues": {
+            direction: {1: 0, 2: 0} for direction in arrivalDirections
+        },
         "completed_wait_seconds": 0,
         "completed_wait_count": 0,
         "queue_by_direction": {direction: 0 for direction in arrivalDirections},
@@ -713,7 +760,6 @@ def runSimulation(scenarioName, runDurationSeconds):
         drawLiveStats(
             displaySurface,
             screen,
-            liveStats,
             trafficScenario["label"],
             showLiveStats,
             statsButtonRect,
