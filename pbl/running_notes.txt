@@ -1,2 +1,10 @@
 1)first go in environment 
-type :- source .venv-linux/bin/activate
+
+type :- 
+    1)Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass
+    2).\.venv\Scripts\Activate.ps1
+ to exit from the virtual envi bro:-type :-  deactivate
+2)to install all the library form the requirements.txt type :- pip install -r requirements.txt 
+ 
+ 
+

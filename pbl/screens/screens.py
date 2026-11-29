@@ -3,7 +3,15 @@ from functools import lru_cache
 
 import pygame
 
-def drawLiveStats(displaySurface, sceneSurface, scenarioLabel, showStats, toggleRect, metrics):
+def drawLiveStats(
+    displaySurface,
+    sceneSurface,
+    scenarioLabel,
+    showStats,
+    toggleRect,
+    metrics,
+    modelLabel="Fixed cycle",
+):
     screenWidth, screenHeight = displaySurface.get_size()
     buttonColor = (35, 113, 219)
     buttonHoverColor = (27, 91, 185)
@@ -37,7 +45,7 @@ def drawLiveStats(displaySurface, sceneSurface, scenarioLabel, showStats, toggle
             (panelX + 22, 125),
         )
         displaySurface.blit(
-            renderUiText(f"{scenarioLabel} traffic  |  Fixed cycle", 14, mutedColor),
+            renderUiText(f"{scenarioLabel} traffic  |  {modelLabel}", 14, mutedColor),
             (panelX + 22, 158),
         )
 
@@ -62,7 +70,13 @@ def drawLiveStats(displaySurface, sceneSurface, scenarioLabel, showStats, toggle
     buttonText = renderUiText(buttonLabel, 16, (255, 255, 255), True)
     displaySurface.blit(buttonText, buttonText.get_rect(center=toggleRect.center))
 
-def drawFinalStats(displaySurface, metrics, scenarioLabel, runDurationSeconds):
+def drawFinalStats(
+    displaySurface,
+    metrics,
+    scenarioLabel,
+    runDurationSeconds,
+    modelLabel="Fixed cycle",
+):
     screenWidth, screenHeight = displaySurface.get_size()
     backgroundColor = (13, 22, 38)
     panelColor = (20, 34, 57)
@@ -74,7 +88,7 @@ def drawFinalStats(displaySurface, metrics, scenarioLabel, runDurationSeconds):
     title = renderUiText("Simulation complete", 34, valueColor, True)
     displaySurface.blit(title, title.get_rect(center=(screenWidth // 2, 110)))
     subtitle = renderUiText(
-        f"{scenarioLabel} traffic  |  Fixed cycle  |  {runDurationSeconds} seconds",
+        f"{scenarioLabel} traffic  |  {modelLabel}  |  {runDurationSeconds} seconds",
         17,
         mutedColor,
     )
@@ -429,10 +443,10 @@ def runLauncher(trafficScenarios):
         drawText("Select a model", headingFont, ink, (530, 244))
         drawText("Choose a traffic level after selecting a model.", smallFont, muted, (530, 280))
 
-        availableRect = pygame.Rect(530, 315, 132, 25)
+        availableRect = pygame.Rect(530, 315, 144, 25)
         pygame.draw.rect(screen, (230, 247, 239), availableRect, border_radius=12)
         pygame.draw.circle(screen, (39, 164, 111), (545, 327), 4)
-        drawText("1 MODEL AVAILABLE", statusFont, (36, 130, 91), (555, 320))
+        drawText("2 MODELS AVAILABLE", statusFont, (36, 130, 91), (555, 320))
 
         pygame.draw.rect(screen, (255, 255, 255), dropdownRect, border_radius=12)
         pygame.draw.rect(screen, accent if dropdownOpen else border, dropdownRect, width=2, border_radius=12)
@@ -448,11 +462,12 @@ def runLauncher(trafficScenarios):
                 pygame.draw.rect(screen, softBlue if hovered else card, row, border_radius=9)
                 pygame.draw.rect(screen, border, row, width=1, border_radius=8)
                 drawText(option, smallFont, ink, (row.x + 18, row.y + 13))
-                status = "READY" if index == 0 else "COMING SOON"
-                statusColor = (24, 137, 93) if index == 0 else muted
+                isReady = option in ("C-Fixed Signal", "Webster Model")
+                status = "READY" if isReady else "COMING SOON"
+                statusColor = (24, 137, 93) if isReady else muted
                 drawText(status, statusFont, statusColor, (row.right - 116, row.y + 15))
 
-        drawText("Deep Q-Learning and Webster are coming soon.", smallFont, muted, (530, 640))
+        drawText("Deep Q-Learning is coming soon.", smallFont, muted, (530, 640))
 
         if noticeOpen:
             overlay = pygame.Surface(screen.get_size(), pygame.SRCALPHA)

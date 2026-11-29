@@ -403,27 +403,28 @@ class Vehicle(pygame.sprite.Sprite):
                     if((self.crossedIndex==0) or (self.y>(vehiclesNotTurned[self.direction][self.lane][self.crossedIndex-1].y + vehiclesNotTurned[self.direction][self.lane][self.crossedIndex-1].image.get_rect().height + movingGap))):                
                         self.y -= self.speed
 
-def initializeSignals():
+def recalculateSignalRedTimes():
+    cumulativeWait = 0
+    for offset in range(noOfSignals):
+        idx = (currentGreen + offset) % noOfSignals
+        if offset == 0:
+            signals[idx].red = 0
+        else:
+            signals[idx].red = cumulativeWait
+        cumulativeWait += signals[idx].green + signals[idx].yellow
+
+def initializeSignals(initialGreens=None, yellowSeconds=defaultYellow):
     minTime = randomGreenSignalTimerRange[0]
     maxTime = randomGreenSignalTimerRange[1]
-    if(randomGreenSignalTimer):
-        ts1 = TrafficSignal(0, defaultYellow, random.randint(minTime,maxTime))
-        signals.append(ts1)
-        ts2 = TrafficSignal(ts1.red+ts1.yellow+ts1.green, defaultYellow, random.randint(minTime,maxTime))
-        signals.append(ts2)
-        ts3 = TrafficSignal(defaultRed, defaultYellow, random.randint(minTime,maxTime))
-        signals.append(ts3)
-        ts4 = TrafficSignal(defaultRed, defaultYellow, random.randint(minTime,maxTime))
-        signals.append(ts4)
-    else:
-        ts1 = TrafficSignal(0, defaultYellow, defaultGreen[0])
-        signals.append(ts1)
-        ts2 = TrafficSignal(ts1.yellow+ts1.green, defaultYellow, defaultGreen[1])
-        signals.append(ts2)
-        ts3 = TrafficSignal(defaultRed, defaultYellow, defaultGreen[2])
-        signals.append(ts3)
-        ts4 = TrafficSignal(defaultRed, defaultYellow, defaultGreen[3])
-        signals.append(ts4)
+    for i in range(noOfSignals):
+        if initialGreens is not None:
+            greenTime = initialGreens[i]
+        elif randomGreenSignalTimer:
+            greenTime = random.randint(minTime, maxTime)
+        else:
+            greenTime = defaultGreen[i]
+        signals.append(TrafficSignal(0, yellowSeconds, greenTime))
+    recalculateSignalRedTimes()
 
 def initialize():
     initializeSignals()
@@ -440,27 +441,43 @@ def printStatus():
                 print("   RED TS",i+1,"-> r:",signals[i].red," y:",signals[i].yellow," g:",signals[i].green)
     print()
 
-def advanceSignalCycle():
+def getCurrentDirectionQueues():
+    counts = {direction: 0 for direction in arrivalDirections}
+    for vehicle in simulation:
+        if not vehicle.crossed:
+            counts[vehicle.direction] += 1
+    return counts
+
+def advanceSignalCycle(signalController=None):
     global currentGreen, currentYellow, nextGreen
     updateValues()
 
     if currentYellow:
         if signals[currentGreen].yellow <= 0:
             currentYellow = 0
-            if randomGreenSignalTimer:
-                signals[currentGreen].green = random.randint(
-                    randomGreenSignalTimerRange[0],
-                    randomGreenSignalTimerRange[1],
-                )
+            if signalController is not None:
+                if nextGreen == 0:
+                    updatedGreens = signalController.onCycleComplete(
+                        getCurrentDirectionQueues()
+                    )
+                    for i in range(noOfSignals):
+                        signals[i].green = updatedGreens[i]
+                        signals[i].yellow = signalController.yellowSeconds
+                else:
+                    signals[currentGreen].green = signalController.currentGreens[currentGreen]
+                    signals[currentGreen].yellow = signalController.yellowSeconds
             else:
-                signals[currentGreen].green = defaultGreen[currentGreen]
-            signals[currentGreen].yellow = defaultYellow
-            signals[currentGreen].red = defaultRed
+                if randomGreenSignalTimer:
+                    signals[currentGreen].green = random.randint(
+                        randomGreenSignalTimerRange[0],
+                        randomGreenSignalTimerRange[1],
+                    )
+                else:
+                    signals[currentGreen].green = defaultGreen[currentGreen]
+                signals[currentGreen].yellow = defaultYellow
             currentGreen = nextGreen
             nextGreen = (currentGreen + 1) % noOfSignals
-            signals[nextGreen].red = (
-                signals[currentGreen].yellow + signals[currentGreen].green
-            )
+            recalculateSignalRedTimes()
         return
 
     if signals[currentGreen].green <= 0:
@@ -546,12 +563,20 @@ def updateLiveStats(stats, spawnedCount, arrivalsByLane):
     stats["queue_total"] += queueCount
     stats["queue_samples"] += 1
 
-def advanceSimulationTime(frameDelta, accumulator, arrivalRates, stats):
+def advanceSimulationTime(
+    frameDelta, accumulator, arrivalRates, stats, signalController=None
+):
     global timeElapsed
     accumulator += frameDelta * simulationSpeedMultiplier
     while accumulator >= 1:
-        advanceSignalCycle()
+        advanceSignalCycle(signalController)
         spawnedCount, arrivalsByLane = spawnArrivals(arrivalRates)
+        if signalController is not None:
+            arrivalsByDirection = {
+                direction: sum(arrivalsByLane[direction].values())
+                for direction in arrivalDirections
+            }
+            signalController.recordSecond(arrivalsByDirection)
         timeElapsed += 1
         updateLiveStats(stats, spawnedCount, arrivalsByLane)
         if timeElapsed % simulationSpeedMultiplier == 0:
@@ -626,11 +651,17 @@ def resetSimulationState():
     nextGreen = 1
     timeElapsed = 0
 
-def runSimulation(scenarioName, runDurationSeconds):
+def runSimulation(
+    scenarioName,
+    runDurationSeconds,
+    modelLabel="Fixed cycle",
+    signalController=None,
+):
     global allowedVehicleTypesList, currentGreen, currentYellow, nextGreen
     global timeElapsed, simulationSpeedMultiplier, simulationTime
     trafficScenario = loadTrafficScenarios()[scenarioName]
     arrivalRates = trafficScenario["arrivals_per_second"]
+    resetSimulationState()
     allowedVehicleTypesList = []
     i = 0
     for vehicleType in allowedVehicleTypes:
@@ -644,7 +675,14 @@ def runSimulation(scenarioName, runDurationSeconds):
     simulationTime = runDurationSeconds
     simulationSpeedMultiplier = 1
     signals.clear()
-    initializeSignals()
+    if signalController is not None:
+        initialGreens = signalController.initialGreens()
+        initializeSignals(
+            initialGreens=initialGreens,
+            yellowSeconds=signalController.yellowSeconds,
+        )
+    else:
+        initializeSignals()
 
     # Colours 
     black = (0, 0, 0)
@@ -655,7 +693,9 @@ def runSimulation(scenarioName, runDurationSeconds):
 
     displaySurface = pygame.display.get_surface()
     screen = pygame.Surface((1400, 800))
-    pygame.display.set_caption(f"SIMULATION - {trafficScenario['label']} traffic")
+    pygame.display.set_caption(
+        f"SIMULATION - {trafficScenario['label']} traffic ({modelLabel})"
+    )
     showLiveStats = False
     statsButtonRect = pygame.Rect(0, 0, 190, 46)
     speedPanelRect = pygame.Rect(24, 24, 250, 76)
@@ -717,6 +757,7 @@ def runSimulation(scenarioName, runDurationSeconds):
             simulationTimeAccumulator,
             arrivalRates,
             liveStats,
+            signalController=signalController,
         )
         if simulationEnded:
             break
@@ -764,6 +805,7 @@ def runSimulation(scenarioName, runDurationSeconds):
             showLiveStats,
             statsButtonRect,
             getStatsMetrics(liveStats),
+            modelLabel=modelLabel,
         )
         drawSpeedControl(
             displaySurface,
@@ -787,6 +829,7 @@ def runSimulation(scenarioName, runDurationSeconds):
             getStatsMetrics(liveStats),
             trafficScenario["label"],
             runDurationSeconds,
+            modelLabel=modelLabel,
         )
         pygame.display.flip()
         summaryClock.tick(60)
