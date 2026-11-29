@@ -68,7 +68,7 @@ The video below shows the final output of the simulation.
 ```sh
       # On the terminal, move into Traffic-Intersection-Simulation-with-Stats directory
       $ cd Traffic-Intersection-Simulation-with-Stats
-      $ pip install pygame
+      $ python -m pip install -r requirements.txt
 ```
 * Step III: Run the code to open the model-selection screen
 ```sh

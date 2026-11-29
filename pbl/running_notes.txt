@@ -1,0 +1,2 @@
+1)first go in environment 
+type :- source .venv-linux/bin/activate
