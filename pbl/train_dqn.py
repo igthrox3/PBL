@@ -34,7 +34,7 @@ def train(
     episodes=500,
     steps_per_episode=500,
     save_path=DEFAULT_CHECKPOINT_PATH,
-    log_every=10,
+    log_every=1,
     resume=False,
     checkpoint_every=10,
 ):
@@ -201,7 +201,7 @@ if __name__ == "__main__":
     )
     parser.add_argument("--steps", type=int, default=500)
     parser.add_argument("--out", type=str, default=str(DEFAULT_CHECKPOINT_PATH))
-    parser.add_argument("--log-every", type=int, default=10)
+    parser.add_argument("--log-every", type=int, default=1)
     parser.add_argument(
         "--checkpoint-every",
         type=int,

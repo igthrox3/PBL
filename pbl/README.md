@@ -92,8 +92,9 @@ python train_dqn.py --episodes 500
 Press `Ctrl+C` to pause. The trainer finishes the current episode, then saves the
 model to `checkpoints/dqn.pt`, the resumable training state to
 `checkpoints/dqn_training.pt`, and the metrics to `checkpoints/dqn_log.npz`.
-It also saves a full checkpoint every 10 episodes, so an unexpected shutdown
-can lose at most the episodes since the last checkpoint.
+It prints progress after each episode and saves a full checkpoint every 10
+episodes, so an unexpected shutdown can lose at most the episodes since the
+last checkpoint. Use `--log-every N` to print progress every N episodes.
 
 If you pause before the batch finishes, resume it with:
 

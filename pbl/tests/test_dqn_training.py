@@ -1,3 +1,5 @@
+from contextlib import redirect_stdout
+from io import StringIO
 import random
 import tempfile
 import unittest
@@ -11,6 +13,20 @@ from train_dqn import train
 
 
 class DQNTrainingCheckpointTests(unittest.TestCase):
+    def test_training_logs_each_episode_by_default(self):
+        with tempfile.TemporaryDirectory() as temporary_directory:
+            output = StringIO()
+            with redirect_stdout(output):
+                train(
+                    episodes=2,
+                    steps_per_episode=10,
+                    save_path=Path(temporary_directory) / "dqn.pt",
+                    checkpoint_every=1,
+                )
+
+        self.assertRegex(output.getvalue(), r"ep\s+1/2")
+        self.assertRegex(output.getvalue(), r"ep\s+2/2")
+
     def test_checkpoint_restores_learning_state_and_rng(self):
         random.seed(23)
         np.random.seed(23)
