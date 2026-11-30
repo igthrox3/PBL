@@ -118,18 +118,19 @@ whether to continue it or start fresh; `--new` starts fresh without prompting.
 -----------------------------------------
 ### Evaluating and plotting DQN
 
-Evaluate the trained DQN over 20 episodes for each configured traffic scenario
-(low, medium, and high), then save a scenario metrics chart:
+Compare C-Fixed, the trained DQN, and Webster over 20 episodes for each
+configured traffic scenario (low, medium, and high):
 
 ```sh
 python evaluate.py --episodes 20
 ```
 
-The evaluator uses greedy actions and prints the mean reward, queue, waiting
-time, maximum queue, and throughput for each scenario. It saves the chart to
-`checkpoints/dqn_evaluation.png` by default. Use `--steps` to change the
-simulated seconds per episode, or `--checkpoint` and `--output` to select
-different model and chart paths.
+The evaluator uses the headless PBL environment, prints mean reward, queue,
+waiting time, maximum queue, and throughput for each model and scenario, and
+saves a comparison chart to `checkpoints/model_evaluation.png`. The DQN model
+must have been trained first. Use `--steps` to change simulated seconds per
+episode, or `--checkpoint` and `--output` to select different model and chart
+paths. It does not open or modify the simulation screens.
 
 Plot the metrics saved during training:
 

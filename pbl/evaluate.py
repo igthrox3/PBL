@@ -4,25 +4,101 @@ from pathlib import Path
 import numpy as np
 
 from models.dqn import DEFAULT_CHECKPOINT_PATH, DQNAgent
-from models.dqn_env import TrafficEnvPBL, loadScenarioArrivalRates
+from models.dqn_env import (
+    ACTION_KEEP,
+    ACTION_SWITCH,
+    DIRECTIONS,
+    TrafficEnvPBL,
+    loadScenarioArrivalRates,
+)
+from models.webster import computeWebsterTimings, loadSaturationFlow
 
 
-DEFAULT_OUTPUT_PATH = DEFAULT_CHECKPOINT_PATH.parent / "dqn_evaluation.png"
+DEFAULT_OUTPUT_PATH = DEFAULT_CHECKPOINT_PATH.parent / "model_evaluation.png"
+FIXED_GREEN_SECONDS = 30
 METRICS = (
     ("avg_queue", "Average queue length"),
     ("avg_wait", "Average waiting time / step"),
     ("max_queue", "Maximum queue (single lane)"),
     ("throughput", "Total throughput"),
 )
+MODEL_LABELS = {
+    "fixed_cycle": "C-Fixed",
+    "dqn": "DQN",
+    "webster": "Webster",
+}
+MODEL_COLORS = {
+    "fixed_cycle": "#888888",
+    "dqn": "#2ca02c",
+    "webster": "#e07b39",
+}
 
 
-def run_episode(env, agent, seed):
+class FixedCyclePolicy:
+    def act(self, state, env):
+        return (
+            ACTION_SWITCH
+            if env.time_in_green >= FIXED_GREEN_SECONDS
+            else ACTION_KEEP
+        )
+
+
+class WebsterPolicy:
+    def __init__(self, arrival_rates, saturation_flow):
+        self.arrival_rates = {
+            direction: float(rate)
+            for direction, rate in zip(DIRECTIONS, arrival_rates)
+        }
+        self.saturation_flow = saturation_flow
+        self.reference_cycle_seconds = 52.0
+        self.green_times = {}
+        self._update_timings()
+
+    def _update_timings(self, queues=None):
+        timings = computeWebsterTimings(
+            self.arrival_rates,
+            self.saturation_flow,
+            queueCounts=queues,
+            referenceCycleSeconds=self.reference_cycle_seconds,
+        )
+        self.green_times = timings["greens"]
+        self.reference_cycle_seconds = timings["cycle_seconds"]
+
+    def act(self, state, env):
+        return (
+            ACTION_SWITCH
+            if env.time_in_green >= self.green_times[env.phase]
+            else ACTION_KEEP
+        )
+
+    def on_step(self, env, previous_phase):
+        if previous_phase == len(DIRECTIONS) - 1 and env.phase == 0:
+            queues = {
+                direction: int(env.queues[index])
+                for index, direction in enumerate(DIRECTIONS)
+            }
+            self._update_timings(queues)
+
+
+class DQNPolicy:
+    def __init__(self, agent):
+        self.agent = agent
+
+    def act(self, state, env):
+        return self.agent.act(state, greedy=True)
+
+
+def run_episode(env, policy, seed):
     state = env.reset(seed=seed)
     total_reward = 0.0
     done = False
     while not done:
-        action = agent.act(state, greedy=True)
+        previous_phase = env.phase
+        action = policy.act(state, env)
         state, reward, done, _ = env.step(action)
+        on_step = getattr(policy, "on_step", None)
+        if on_step is not None:
+            on_step(env, previous_phase)
         total_reward += reward
     return total_reward, env.metrics()
 
@@ -58,73 +134,116 @@ def evaluate(
     agent.load(checkpoint_path)
     agent.eps = 0.0
 
+    saturation_flow = loadSaturationFlow()
     all_results = {}
     for scenario_name, rates in scenario_rates.items():
         env = TrafficEnvPBL(
             max_steps=steps_per_episode,
             arrival_rates=rates,
         )
-        results = {
-            "reward": [],
-            "avg_queue": [],
-            "avg_wait": [],
-            "throughput": [],
-            "max_queue": [],
+        policy_factories = {
+            "fixed_cycle": FixedCyclePolicy,
+            "dqn": lambda: DQNPolicy(agent),
+            "webster": lambda: WebsterPolicy(rates, saturation_flow),
+        }
+        scenario_results = {
+            name: {
+                "reward": [],
+                "avg_queue": [],
+                "avg_wait": [],
+                "throughput": [],
+                "max_queue": [],
+            }
+            for name in policy_factories
         }
         for episode in range(n_episodes):
-            reward, metrics = run_episode(env, agent, seed=10_000 + episode)
-            results["reward"].append(reward)
-            results["avg_queue"].append(metrics["avg_queue"])
-            results["avg_wait"].append(metrics["avg_wait_per_step"])
-            results["throughput"].append(metrics["total_throughput"])
-            results["max_queue"].append(metrics["max_queue"])
+            seed = 10_000 + episode
+            for name, create_policy in policy_factories.items():
+                policy = create_policy()
+                reward, metrics = run_episode(env, policy, seed)
+                results = scenario_results[name]
+                results["reward"].append(reward)
+                results["avg_queue"].append(metrics["avg_queue"])
+                results["avg_wait"].append(metrics["avg_wait_per_step"])
+                results["throughput"].append(metrics["total_throughput"])
+                results["max_queue"].append(metrics["max_queue"])
 
-        all_results[scenario_name] = results
-        _print_scenario_results(scenario_name, results)
+        all_results[scenario_name] = scenario_results
+        _print_scenario_results(scenario_name, scenario_results, n_episodes)
 
     _plot_results(all_results, output_path)
     return all_results
 
 
-def _print_scenario_results(scenario_name, results):
-    print(f"\n=== {scenario_name.title()} traffic ({len(results['reward'])} episodes) ===")
+def _print_scenario_results(scenario_name, results, n_episodes):
+    print(f"\n=== {scenario_name.title()} traffic ({n_episodes} episodes) ===")
     print(
         f"{'agent':<8} {'reward':>10} {'avg_queue':>11} "
         f"{'max_queue':>11} {'avg_wait':>10} {'throughput':>12}"
     )
     print("-" * 67)
-    print(
-        f"{'DQN':<8} "
-        f"{np.mean(results['reward']):>10.1f} "
-        f"{np.mean(results['avg_queue']):>11.2f} "
-        f"{np.mean(results['max_queue']):>11.1f} "
-        f"{np.mean(results['avg_wait']):>10.2f} "
-        f"{np.mean(results['throughput']):>12.1f}"
-    )
+    for model_name, data in results.items():
+        print(
+            f"{MODEL_LABELS[model_name]:<8} "
+            f"{np.mean(data['reward']):>10.1f} "
+            f"{np.mean(data['avg_queue']):>11.2f} "
+            f"{np.mean(data['max_queue']):>11.1f} "
+            f"{np.mean(data['avg_wait']):>10.2f} "
+            f"{np.mean(data['throughput']):>12.1f}"
+        )
+
+    baseline_queue = np.mean(results["fixed_cycle"]["avg_queue"])
+    if baseline_queue > 0:
+        for model_name, data in results.items():
+            if model_name == "fixed_cycle":
+                continue
+            queue = np.mean(data["avg_queue"])
+            improvement = (baseline_queue - queue) / baseline_queue * 100
+            print(
+                f"  {MODEL_LABELS[model_name]:<8} "
+                f"{improvement:+6.1f}% queue reduction vs C-Fixed"
+            )
 
 
 def _plot_results(all_results, output_path):
     import matplotlib.pyplot as plt
 
     scenarios = list(all_results)
-    figure, axes = plt.subplots(1, len(METRICS), figsize=(18, 5))
+    model_names = list(next(iter(all_results.values())))
+    figure, axes = plt.subplots(1, len(METRICS), figsize=(20, 5))
+    x = np.arange(len(scenarios))
+    bar_width = 0.8 / len(model_names)
     for axis, (key, title) in zip(axes, METRICS):
-        values = [np.mean(all_results[name][key]) for name in scenarios]
-        bars = axis.bar(scenarios, values, color="#2ca02c")
-        for bar, value in zip(bars, values):
-            axis.text(
-                bar.get_x() + bar.get_width() / 2,
-                bar.get_height(),
-                f"{value:.1f}",
-                ha="center",
-                va="bottom",
-                fontsize=8,
+        for model_index, model_name in enumerate(model_names):
+            values = [
+                np.mean(all_results[scenario][model_name][key])
+                for scenario in scenarios
+            ]
+            offset = (model_index - (len(model_names) - 1) / 2) * bar_width
+            bars = axis.bar(
+                x + offset,
+                values,
+                bar_width,
+                label=MODEL_LABELS[model_name],
+                color=MODEL_COLORS[model_name],
             )
+            for bar, value in zip(bars, values):
+                axis.text(
+                    bar.get_x() + bar.get_width() / 2,
+                    bar.get_height(),
+                    f"{value:.1f}",
+                    ha="center",
+                    va="bottom",
+                    fontsize=7,
+                )
+        axis.set_xticks(x)
+        axis.set_xticklabels(scenarios)
         axis.set_title(title)
         axis.set_xlabel("traffic scenario")
         axis.grid(axis="y", alpha=0.3)
 
-    figure.suptitle("DQN evaluation across traffic scenarios", fontsize=14)
+    axes[0].legend(loc="upper left")
+    figure.suptitle("Model comparison across traffic scenarios", fontsize=14)
     figure.tight_layout()
     output_path = Path(output_path)
     output_path.parent.mkdir(parents=True, exist_ok=True)
@@ -135,7 +254,7 @@ def _plot_results(all_results, output_path):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(
-        description="Evaluate the trained DQN across PBL traffic scenarios"
+        description="Compare PBL traffic signal models across scenarios"
     )
     parser.add_argument("--episodes", type=int, default=20)
     parser.add_argument("--steps", type=int, default=500)

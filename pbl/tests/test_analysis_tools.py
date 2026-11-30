@@ -10,7 +10,7 @@ from plot_training import plot
 
 
 class AnalysisToolsTests(unittest.TestCase):
-    def test_evaluate_runs_all_scenarios_and_saves_chart(self):
+    def test_evaluate_runs_all_models_and_saves_chart(self):
         with tempfile.TemporaryDirectory() as temporary_directory:
             directory = Path(temporary_directory)
             checkpoint = directory / "dqn.pt"
@@ -25,7 +25,15 @@ class AnalysisToolsTests(unittest.TestCase):
             )
 
             self.assertEqual(set(results), {"low", "medium", "high"})
-            self.assertTrue(all(len(data["reward"]) == 1 for data in results.values()))
+            expected_models = {"fixed_cycle", "dqn", "webster"}
+            for scenario_results in results.values():
+                self.assertEqual(set(scenario_results), expected_models)
+                self.assertTrue(
+                    all(
+                        len(model_results["reward"]) == 1
+                        for model_results in scenario_results.values()
+                    )
+                )
             self.assertTrue(chart.is_file())
 
     def test_plot_training_saves_chart_from_training_log(self):
