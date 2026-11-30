@@ -1,5 +1,6 @@
 import pygame
 
+from models.dqn import runDQNSimulation
 from models.fixed_cycle import (
     loadTrafficScenarios,
     runSimulation,
@@ -19,6 +20,9 @@ def main():
         elif selectedModel == "Webster Model":
             selectedDuration = runDurationSelection()
             runWebsterSimulation(selectedScenario, selectedDuration)
+        elif selectedModel == "Deep Q-Learning":
+            selectedDuration = runDurationSelection()
+            runDQNSimulation(selectedScenario, selectedDuration)
         else:
             selectedDuration = runDurationSelection()
             showModelNotReady(

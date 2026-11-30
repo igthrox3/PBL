@@ -446,7 +446,7 @@ def runLauncher(trafficScenarios):
         availableRect = pygame.Rect(530, 315, 144, 25)
         pygame.draw.rect(screen, (230, 247, 239), availableRect, border_radius=12)
         pygame.draw.circle(screen, (39, 164, 111), (545, 327), 4)
-        drawText("2 MODELS AVAILABLE", statusFont, (36, 130, 91), (555, 320))
+        drawText("3 MODELS AVAILABLE", statusFont, (36, 130, 91), (555, 320))
 
         pygame.draw.rect(screen, (255, 255, 255), dropdownRect, border_radius=12)
         pygame.draw.rect(screen, accent if dropdownOpen else border, dropdownRect, width=2, border_radius=12)
@@ -462,12 +462,12 @@ def runLauncher(trafficScenarios):
                 pygame.draw.rect(screen, softBlue if hovered else card, row, border_radius=9)
                 pygame.draw.rect(screen, border, row, width=1, border_radius=8)
                 drawText(option, smallFont, ink, (row.x + 18, row.y + 13))
-                isReady = option in ("C-Fixed Signal", "Webster Model")
+                isReady = option in ("C-Fixed Signal", "Deep Q-Learning", "Webster Model")
                 status = "READY" if isReady else "COMING SOON"
                 statusColor = (24, 137, 93) if isReady else muted
                 drawText(status, statusFont, statusColor, (row.right - 116, row.y + 15))
 
-        drawText("Deep Q-Learning is coming soon.", smallFont, muted, (530, 640))
+        drawText("All 3 models are ready to run.", smallFont, muted, (530, 640))
 
         if noticeOpen:
             overlay = pygame.Surface(screen.get_size(), pygame.SRCALPHA)

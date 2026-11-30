@@ -413,18 +413,24 @@ def recalculateSignalRedTimes():
             signals[idx].red = cumulativeWait
         cumulativeWait += signals[idx].green + signals[idx].yellow
 
-def initializeSignals(initialGreens=None, yellowSeconds=defaultYellow):
+def initializeSignals(initialGreens=None, yellowSeconds=defaultYellow, isDynamicStep=False):
     minTime = randomGreenSignalTimerRange[0]
     maxTime = randomGreenSignalTimerRange[1]
     for i in range(noOfSignals):
-        if initialGreens is not None:
+        if isDynamicStep:
+            greenTime = 0
+        elif initialGreens is not None:
             greenTime = initialGreens[i]
         elif randomGreenSignalTimer:
             greenTime = random.randint(minTime, maxTime)
         else:
             greenTime = defaultGreen[i]
         signals.append(TrafficSignal(0, yellowSeconds, greenTime))
-    recalculateSignalRedTimes()
+    if isDynamicStep:
+        for i in range(noOfSignals):
+            signals[i].red = 0 if i == currentGreen else 999
+    else:
+        recalculateSignalRedTimes()
 
 def initialize():
     initializeSignals()
@@ -448,9 +454,53 @@ def getCurrentDirectionQueues():
             counts[vehicle.direction] += 1
     return counts
 
+def getCurrentDirectionStats():
+    queues = {direction: 0 for direction in arrivalDirections}
+    waits = {direction: 0 for direction in arrivalDirections}
+    for vehicle in simulation:
+        if not vehicle.crossed:
+            queues[vehicle.direction] += 1
+            if vehicle.waitingTimeSeconds > waits[vehicle.direction]:
+                waits[vehicle.direction] = vehicle.waitingTimeSeconds
+    return queues, waits
+
 def advanceSignalCycle(signalController=None):
     global currentGreen, currentYellow, nextGreen
-    updateValues()
+    isDynamicStep = bool(
+        signalController is not None
+        and getattr(signalController, "isDynamicStepController", False)
+    )
+    updateValues(isDynamicStep=isDynamicStep)
+
+    if isDynamicStep:
+        if currentYellow:
+            signalController.onYellowSecond()
+            if signals[currentGreen].yellow <= 0:
+                currentYellow = 0
+                signals[currentGreen].yellow = signalController.yellowSeconds
+                signals[currentGreen].green = 0
+                currentGreen = nextGreen
+                nextGreen = (currentGreen + 1) % noOfSignals
+                signalController.onPhaseChanged(currentGreen)
+                for i in range(noOfSignals):
+                    signals[i].red = 0 if i == currentGreen else 999
+            return
+
+        queueCounts, waitCounts = getCurrentDirectionStats()
+        targetPhase = signalController.decideNextPhase(
+            currentGreen,
+            signals[currentGreen].green,
+            queueCounts,
+            waitCounts,
+        )
+        if targetPhase is not None:
+            nextGreen = targetPhase
+            currentYellow = 1
+            signals[nextGreen].red = signals[currentGreen].yellow
+            for lane in range(3):
+                for vehicle in vehicles[directionNumbers[currentGreen]][lane]:
+                    vehicle.stop = defaultStop[directionNumbers[currentGreen]]
+        return
 
     if currentYellow:
         if signals[currentGreen].yellow <= 0:
@@ -486,15 +536,24 @@ def advanceSignalCycle(signalController=None):
             for vehicle in vehicles[directionNumbers[currentGreen]][lane]:
                 vehicle.stop = defaultStop[directionNumbers[currentGreen]]
 
-def updateValues():
+def updateValues(isDynamicStep=False):
     for i in range(0, noOfSignals):
         if(i==currentGreen):
             if(currentYellow==0):
-                signals[i].green-=1
+                if isDynamicStep:
+                    signals[i].green+=1
+                else:
+                    signals[i].green-=1
             else:
                 signals[i].yellow-=1
         else:
-            signals[i].red-=1
+            if isDynamicStep:
+                if currentYellow == 1 and i == nextGreen:
+                    signals[i].red-=1
+                else:
+                    signals[i].red = 999
+            else:
+                signals[i].red-=1
 
 def spawnVehicle(direction, willTurn=None):
     vehicleTypeIndex = random.choice(allowedVehicleTypesList)
@@ -676,10 +735,12 @@ def runSimulation(
     simulationSpeedMultiplier = 1
     signals.clear()
     if signalController is not None:
+        isDynamicStep = getattr(signalController, "isDynamicStepController", False)
         initialGreens = signalController.initialGreens()
         initializeSignals(
             initialGreens=initialGreens,
             yellowSeconds=signalController.yellowSeconds,
+            isDynamicStep=isDynamicStep,
         )
     else:
         initializeSignals()
