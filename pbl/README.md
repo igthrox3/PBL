@@ -115,6 +115,32 @@ count, current batch target, and logged metrics. Keep the same `--steps` value
 when resuming. If a checkpoint exists and you omit `--resume`, the trainer asks
 whether to continue it or start fresh; `--new` starts fresh without prompting.
 
+-----------------------------------------
+### Evaluating and plotting DQN
+
+Evaluate the trained DQN over 20 episodes for each configured traffic scenario
+(low, medium, and high), then save a scenario metrics chart:
+
+```sh
+python evaluate.py --episodes 20
+```
+
+The evaluator uses greedy actions and prints the mean reward, queue, waiting
+time, maximum queue, and throughput for each scenario. It saves the chart to
+`checkpoints/dqn_evaluation.png` by default. Use `--steps` to change the
+simulated seconds per episode, or `--checkpoint` and `--output` to select
+different model and chart paths.
+
+Plot the metrics saved during training:
+
+```sh
+python plot_training.py --agent dqn
+```
+
+This reads `checkpoints/dqn_log.npz` and saves reward, average queue, average
+waiting time, and throughput curves to `checkpoints/dqn_curves.png`. Use
+`--log` and `--output` to select different paths.
+
 ------------------------------------------
 ### Author
 
