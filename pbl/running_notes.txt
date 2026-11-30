@@ -6,5 +6,22 @@ type :-
  to exit from the virtual envi bro:-type :-  deactivate
 2)to install all the library form the requirements.txt type :- pip install -r requirements.txt 
  
- 
+ 3)tart your first 500-episode batch:
+
+Pause whenever you need:
+
+Continue if you pressed Ctrl+C during a batch:
+
+After one batch has finished completely, add another 500 episodes:
+
+Repeat that command whenever you want another 500 episodes. For 250 episodes next:
+
+Start a completely new run:
+
+If you run training without --resume or --new, and a checkpoint exists, choose:
+
+Exit the virtual environment:
+
+Important: --episodes 500 is 500 episodes, but --steps 500 is 500 simulation steps inside each episode.
+
 

@@ -81,6 +81,41 @@ The video below shows the final output of the simulation.
 Edit `json/traffic_scenarios.json` to customize per-approach arrival rates. The low, medium, and high presets use the same rates as the Smart Traffic Signal Control project; the C-Fixed Signal's phase timing, vehicle types, lane selection, and turning behavior remain unchanged.
 
 ------------------------------------------
+### Training and resuming DQN
+
+From the `pbl` directory, start a batch of 500 episodes:
+
+```sh
+python train_dqn.py --episodes 500
+```
+
+Press `Ctrl+C` to pause. The trainer finishes the current episode, then saves the
+model to `checkpoints/dqn.pt`, the resumable training state to
+`checkpoints/dqn_training.pt`, and the metrics to `checkpoints/dqn_log.npz`.
+It also saves a full checkpoint every 10 episodes, so an unexpected shutdown
+can lose at most the episodes since the last checkpoint.
+
+If you pause before the batch finishes, resume it with:
+
+```sh
+python train_dqn.py --episodes 500 --resume
+```
+
+This finishes the paused batch's original target. After that batch completes,
+run the same command again to add another 500 episodes. You can choose a
+different batch size each time:
+
+```sh
+python train_dqn.py --episodes 250 --resume
+```
+
+The training checkpoint preserves the DQN networks, optimizer, exploration
+epsilon, replay buffer, random-number-generator states, completed episode
+count, current batch target, and logged metrics. Keep the same `--steps` value
+when resuming. If a checkpoint exists and you omit `--resume`, the trainer asks
+whether to continue it or start fresh; `--new` starts fresh without prompting.
+
+------------------------------------------
 ### Author
 
 Mihir Gandhi - [mihir-m-gandhi](https://github.com/mihir-m-gandhi)

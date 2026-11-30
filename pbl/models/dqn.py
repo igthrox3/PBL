@@ -1,3 +1,4 @@
+import os
 import random
 from collections import deque
 from pathlib import Path
@@ -141,15 +142,144 @@ class DQNAgent:
     def decay_epsilon(self):
         self.eps = max(self.eps_end, self.eps * self.eps_decay)
 
+    def _checkpoint_config(self):
+        return {
+            "state_dim": self.policy.net[0].in_features,
+            "n_actions": self.n_actions,
+            "gamma": self.gamma,
+            "eps_end": self.eps_end,
+            "eps_decay": self.eps_decay,
+            "batch_size": self.batch_size,
+            "target_update": self.target_update,
+            "buffer_size": self.buffer.buf.maxlen,
+        }
+
+    @staticmethod
+    def _atomic_torch_save(payload, path):
+        path = Path(path)
+        path.parent.mkdir(parents=True, exist_ok=True)
+        temporary_path = path.with_name(path.name + ".tmp")
+        try:
+            torch.save(payload, temporary_path)
+            os.replace(temporary_path, path)
+        finally:
+            if temporary_path.exists():
+                temporary_path.unlink()
+
     def save(self, path):
-        Path(path).parent.mkdir(parents=True, exist_ok=True)
-        torch.save({"policy": self.policy.state_dict(), "eps": self.eps}, path)
+        self._atomic_torch_save(
+            {"policy": self.policy.state_dict(), "eps": self.eps}, path
+        )
 
     def load(self, path):
         data = torch.load(path, map_location=self.device, weights_only=True)
         self.policy.load_state_dict(data["policy"])
         self.target.load_state_dict(data["policy"])
         self.eps = data.get("eps", self.eps_end)
+
+    def save_training_checkpoint(self, path, training_state):
+        transitions = list(self.buffer.buf)
+        if transitions:
+            replay_buffer = {
+                "states": torch.from_numpy(
+                    np.stack([item[0] for item in transitions]).astype(np.float32)
+                ),
+                "actions": torch.tensor(
+                    [item[1] for item in transitions], dtype=torch.long
+                ),
+                "rewards": torch.tensor(
+                    [item[2] for item in transitions], dtype=torch.float32
+                ),
+                "next_states": torch.from_numpy(
+                    np.stack([item[3] for item in transitions]).astype(np.float32)
+                ),
+                "dones": torch.tensor(
+                    [item[4] for item in transitions], dtype=torch.float32
+                ),
+            }
+        else:
+            replay_buffer = {
+                "states": torch.empty((0, self.policy.net[0].in_features)),
+                "actions": torch.empty(0, dtype=torch.long),
+                "rewards": torch.empty(0),
+                "next_states": torch.empty((0, self.policy.net[0].in_features)),
+                "dones": torch.empty(0),
+            }
+
+        numpy_state = np.random.get_state()
+        payload = {
+            "format": "dqn_training_checkpoint_v1",
+            "config": self._checkpoint_config(),
+            "policy": self.policy.state_dict(),
+            "target": self.target.state_dict(),
+            "optimizer": self.opt.state_dict(),
+            "eps": self.eps,
+            "train_steps": self.train_steps,
+            "replay_buffer": replay_buffer,
+            "training_state": training_state,
+            "rng": {
+                "python": random.getstate(),
+                "numpy_algorithm": numpy_state[0],
+                "numpy_keys": torch.from_numpy(
+                    numpy_state[1].astype(np.int64)
+                ),
+                "numpy_position": numpy_state[2],
+                "numpy_has_gauss": numpy_state[3],
+                "numpy_cached_gaussian": numpy_state[4],
+                "torch": torch.get_rng_state(),
+            },
+        }
+        self._atomic_torch_save(payload, path)
+
+    def load_training_checkpoint(self, path):
+        data = torch.load(path, map_location="cpu", weights_only=True)
+        if data.get("format") != "dqn_training_checkpoint_v1":
+            raise ValueError(f"Unsupported DQN training checkpoint: {path}")
+
+        saved_config = data["config"]
+        current_config = self._checkpoint_config()
+        for key in ("state_dim", "n_actions"):
+            if saved_config[key] != current_config[key]:
+                raise ValueError(
+                    f"Checkpoint {key} is {saved_config[key]}, "
+                    f"but this agent uses {current_config[key]}."
+                )
+
+        self.policy.load_state_dict(data["policy"])
+        self.target.load_state_dict(data["target"])
+        self.opt.load_state_dict(data["optimizer"])
+        self.gamma = saved_config["gamma"]
+        self.eps_end = saved_config["eps_end"]
+        self.eps_decay = saved_config["eps_decay"]
+        self.batch_size = saved_config["batch_size"]
+        self.target_update = saved_config["target_update"]
+        self.eps = data["eps"]
+        self.train_steps = data["train_steps"]
+
+        replay = data["replay_buffer"]
+        self.buffer = ReplayBuffer(saved_config["buffer_size"])
+        for index in range(len(replay["actions"])):
+            self.buffer.push(
+                replay["states"][index].numpy().copy(),
+                int(replay["actions"][index]),
+                float(replay["rewards"][index]),
+                replay["next_states"][index].numpy().copy(),
+                float(replay["dones"][index]),
+            )
+
+        rng = data["rng"]
+        random.setstate(rng["python"])
+        np.random.set_state(
+            (
+                rng["numpy_algorithm"],
+                rng["numpy_keys"].numpy().astype(np.uint32),
+                rng["numpy_position"],
+                rng["numpy_has_gauss"],
+                rng["numpy_cached_gaussian"],
+            )
+        )
+        torch.set_rng_state(rng["torch"].cpu())
+        return data["training_state"]
 
 
 class DynamicDQNController:
