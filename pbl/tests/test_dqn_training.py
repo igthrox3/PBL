@@ -15,6 +15,51 @@ from train_dqn import train
 
 
 class DQNTrainingCheckpointTests(unittest.TestCase):
+    def test_low_and_medium_reward_emphasizes_wait_and_throughput(self):
+        env = TrafficEnvPBL(
+            max_steps=10,
+            arrival_rates=[0.0, 0.0, 0.0, 0.0],
+            saturation_flow=1.0,
+            min_green=1,
+            seed=1,
+        )
+        env.queues = np.array([0, 2, 0, 0], dtype=np.int32)
+        env.waiting = np.array([0, 5, 0, 0], dtype=np.float32)
+
+        env.scenario_name = "high"
+        high_reward = env._computeStepReward(passed=1)
+        env.scenario_name = "low"
+        low_reward = env._computeStepReward(passed=1)
+        env.scenario_name = "medium"
+        medium_reward = env._computeStepReward(passed=1)
+
+        self.assertAlmostEqual(high_reward, -2.5)
+        self.assertAlmostEqual(low_reward, -3.75)
+        self.assertAlmostEqual(medium_reward, low_reward)
+
+    def test_fine_tuning_preserves_source_checkpoint(self):
+        with tempfile.TemporaryDirectory() as temporary_directory:
+            source_path = Path(temporary_directory) / "dqn.pt"
+            candidate_path = Path(temporary_directory) / "dqn_candidate.pt"
+            source_agent = DQNAgent(state_dim=13, n_actions=3)
+            source_agent.save(source_path)
+            original_checkpoint = source_path.read_bytes()
+
+            train(
+                episodes=1,
+                steps_per_episode=10,
+                save_path=candidate_path,
+                init_checkpoint=source_path,
+                checkpoint_every=1,
+            )
+
+            self.assertEqual(source_path.read_bytes(), original_checkpoint)
+            self.assertTrue(candidate_path.is_file())
+            training_checkpoint_path = candidate_path.with_name(
+                "dqn_candidate_training.pt"
+            )
+            self.assertTrue(training_checkpoint_path.is_file())
+
     def test_environment_reports_action_duration_and_reward_sequence(self):
         env = TrafficEnvPBL(
             max_steps=20,
@@ -73,18 +118,26 @@ class DQNTrainingCheckpointTests(unittest.TestCase):
     def test_training_logs_each_episode_by_default(self):
         with tempfile.TemporaryDirectory() as temporary_directory:
             output = StringIO()
+            save_path = Path(temporary_directory) / "dqn.pt"
             with redirect_stdout(output):
                 train(
-                    episodes=2,
+                    episodes=3,
                     steps_per_episode=10,
-                    save_path=Path(temporary_directory) / "dqn.pt",
+                    save_path=save_path,
                     checkpoint_every=1,
                 )
 
-        self.assertRegex(output.getvalue(), r"ep\s+1/2")
-        self.assertRegex(output.getvalue(), r"ep\s+2/2")
+            audit_directory = next((save_path.parent / "audit").iterdir())
+            with (audit_directory / "episode_metrics.csv").open() as metrics_file:
+                scenarios = [
+                    row["scenario"] for row in csv.DictReader(metrics_file)
+                ]
+
+        self.assertRegex(output.getvalue(), r"ep\s+1/3")
+        self.assertRegex(output.getvalue(), r"ep\s+3/3")
         self.assertIn("log_interval", output.getvalue())
         self.assertIn("total_time", output.getvalue())
+        self.assertEqual(scenarios, ["low", "medium", "high"])
 
     def test_checkpoint_restores_learning_state_and_rng(self):
         random.seed(23)

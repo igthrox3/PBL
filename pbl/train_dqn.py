@@ -23,6 +23,8 @@ from models.dqn_env import (
     loadScenarioArrivalRates,
 )
 
+TRAINING_SCENARIOS = ("low", "medium", "high")
+
 
 def _training_checkpoint_path(save_path):
     return save_path.with_name(f"{save_path.stem}_training{save_path.suffix}")
@@ -228,6 +230,7 @@ def train(
     log_every=1,
     resume=False,
     checkpoint_every=10,
+    init_checkpoint=None,
 ):
     if episodes <= 0:
         raise ValueError("episodes must be greater than zero")
@@ -243,8 +246,37 @@ def train(
     training_path = _training_checkpoint_path(save_path)
     log_path = save_path.parent / "dqn_log.npz"
 
+    if resume and init_checkpoint is not None:
+        raise ValueError("--init-checkpoint cannot be used with --resume")
+
+    if init_checkpoint is not None:
+        init_checkpoint = Path(init_checkpoint)
+        if init_checkpoint.resolve() in (
+            save_path.resolve(),
+            training_path.resolve(),
+        ):
+            raise ValueError(
+                "--init-checkpoint must be different from the output model "
+                "and training checkpoint so the existing model is preserved"
+            )
+
     env = TrafficEnvPBL(max_steps=steps_per_episode, seed=0)
-    agent = DQNAgent(state_dim=env.state_dim, n_actions=env.n_actions)
+    agent = DQNAgent(
+        state_dim=env.state_dim,
+        n_actions=env.n_actions,
+        lr=1e-4 if init_checkpoint is not None else 1e-3,
+    )
+    if init_checkpoint is not None:
+        if not init_checkpoint.is_file():
+            raise FileNotFoundError(
+                f"Initial DQN checkpoint not found: {init_checkpoint}"
+            )
+        agent.load(init_checkpoint)
+        agent.eps = 0.1
+        print(
+            f"fine-tuning from {init_checkpoint} with a fresh replay buffer "
+            "and optimizer"
+        )
     history = {
         "rewards": [],
         "avg_queue": [],
@@ -332,7 +364,10 @@ def train(
     last_progress_log_time = training_started
     try:
         for episode_index in range(completed_episodes, batch_target):
-            state = env.reset(seed=episode_index)
+            scenario_name = TRAINING_SCENARIOS[
+                episode_index % len(TRAINING_SCENARIOS)
+            ]
+            state = env.reset(seed=episode_index, scenario_name=scenario_name)
             episode_reward = 0.0
             done = False
             step_rows = []
@@ -684,6 +719,11 @@ if __name__ == "__main__":
     )
     parser.add_argument("--steps", type=int, default=500)
     parser.add_argument("--out", type=str, default=str(DEFAULT_CHECKPOINT_PATH))
+    parser.add_argument(
+        "--init-checkpoint",
+        type=Path,
+        help="initialize a fresh fine-tuning run from an existing DQN model",
+    )
     parser.add_argument("--log-every", type=int, default=1)
     parser.add_argument(
         "--checkpoint-every",
@@ -726,4 +766,5 @@ if __name__ == "__main__":
         log_every=args.log_every,
         resume=resume,
         checkpoint_every=args.checkpoint_every,
+        init_checkpoint=args.init_checkpoint,
     )

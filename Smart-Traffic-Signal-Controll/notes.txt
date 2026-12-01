@@ -22,3 +22,6 @@ streamlit run app.py
 python visualize.py --agent dqn 
 python visualize.py --agent fixed_timer
 python visualize.py --agent qlearning
+============================================
+python evaluate.py --episodes 20
+python plot_training.py --agent dqn

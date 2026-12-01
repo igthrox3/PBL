@@ -120,6 +120,25 @@ different batch size each time:
 python train_dqn.py --episodes 250 --resume
 ```
 
+To fine-tune the current model for low/medium traffic without replacing it,
+write a separate candidate checkpoint:
+
+```sh
+python train_dqn.py --episodes 500 --new \
+  --init-checkpoint checkpoints/dqn.pt \
+  --out checkpoints/dqn_candidate.pt
+python evaluate.py --episodes 100 \
+  --checkpoint checkpoints/dqn_candidate.pt \
+  --output checkpoints/model_evaluation_candidate.png
+```
+
+Fine-tuning starts from the supplied model weights with a fresh replay buffer
+and optimizer. Its low/medium reward emphasizes waiting-time reduction and
+vehicles served; the high-traffic reward is unchanged. Training cycles through
+low, medium, and high traffic from episode one, with arrival-rate jitter within
+each scenario. Compare the candidate against the original before replacing the
+production checkpoint.
+
 The training checkpoint preserves the DQN networks, optimizer, exploration
 epsilon, replay buffer, random-number-generator states, completed episode
 count, current batch target, and logged metrics. Keep the same `--steps` value

@@ -22,6 +22,9 @@ YELLOW_SECONDS = 5
 MAX_QUEUE = 40
 MAX_WAIT_NORM = 120.0
 MAX_STARVATION_NORM = 120.0
+LOW_MEDIUM_WAITING_COST = 0.25
+LOW_MEDIUM_THROUGHPUT_REWARD = 0.25
+LOW_MEDIUM_REWARD_WEIGHT = 1.25
 
 
 def loadScenarioArrivalRates(scenariosPath=SCENARIOS_PATH):
@@ -100,20 +103,27 @@ class TrafficEnvPBL:
         self.n_actions = N_ACTIONS
         self.reset(seed=seed)
 
-    def _sampleEpisodeArrivalRates(self):
+    def _sampleEpisodeArrivalRates(self, scenario_name=None):
         if self.fixed_arrival_rates is not None:
+            if scenario_name is not None:
+                raise ValueError(
+                    "scenario_name cannot be set with fixed arrival rates"
+                )
             self.scenario_name = "custom"
             return self.fixed_arrival_rates.copy()
-        scenario_name = self.rng.choice(list(self.scenario_rates.keys()))
-        self.scenario_name = str(scenario_name)
+        if scenario_name is None:
+            scenario_name = str(self.rng.choice(list(self.scenario_rates.keys())))
+        elif scenario_name not in self.scenario_rates:
+            raise ValueError(f"Unknown traffic scenario: {scenario_name}")
+        self.scenario_name = scenario_name
         base = self.scenario_rates[scenario_name]
         jitter = self.rng.uniform(0.8, 1.2, size=len(DIRECTIONS)).astype(np.float32)
         return np.maximum(0.01, base * jitter)
 
-    def reset(self, seed=None):
+    def reset(self, seed=None, scenario_name=None):
         if seed is not None:
             self.rng = np.random.default_rng(seed)
-        self.arrival_rates = self._sampleEpisodeArrivalRates()
+        self.arrival_rates = self._sampleEpisodeArrivalRates(scenario_name)
         self.queues = np.zeros(len(DIRECTIONS), dtype=np.int32)
         self.waiting = np.zeros(len(DIRECTIONS), dtype=np.float32)
         self.since_last_green = np.zeros(len(DIRECTIONS), dtype=np.float32)
@@ -188,9 +198,20 @@ class TrafficEnvPBL:
         self.history["time_in_green"].append(int(self.time_in_green))
         self.history["phase"].append(int(self.phase))
 
-        reward = -float(np.sum(self.queues)) - 0.1 * float(np.sum(self.waiting))
+        reward = self._computeStepReward(passed)
         self.history["reward"].append(reward)
         return reward
+
+    def _computeStepReward(self, passed):
+        if self.scenario_name in ("low", "medium"):
+            reward = (
+                -float(np.sum(self.queues))
+                - LOW_MEDIUM_WAITING_COST * float(np.sum(self.waiting))
+                + LOW_MEDIUM_THROUGHPUT_REWARD * passed
+            )
+            return LOW_MEDIUM_REWARD_WEIGHT * reward
+
+        return -float(np.sum(self.queues)) - 0.1 * float(np.sum(self.waiting))
 
     def step(self, action):
         # Enforce max_green starvation guard
