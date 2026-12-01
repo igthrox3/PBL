@@ -1,0 +1,27 @@
+
+=== Low traffic (20 episodes) ===
+agent        reward   avg_queue   max_queue   avg_wait   throughput
+-------------------------------------------------------------------
+C-Fixed    -12699.5       12.09        15.2     133.07        134.8
+DQN         -4886.8        5.22         7.8      45.27        139.3
+Webster     -4567.5        5.18         8.3      39.23        139.2
+  DQN       +56.8% queue reduction vs C-Fixed
+  Webster   +57.1% queue reduction vs C-Fixed
+
+=== Medium traffic (20 episodes) ===
+agent        reward   avg_queue   max_queue   avg_wait   throughput
+-------------------------------------------------------------------
+C-Fixed    -23294.3       30.22        33.1     163.76        315.4
+DQN        -11069.3       14.29        16.5      78.47        328.0
+Webster     -9803.8       13.10        16.3      64.92        329.2
+  DQN       +52.7% queue reduction vs C-Fixed
+  Webster   +56.7% queue reduction vs C-Fixed
+
+=== High traffic (20 episodes) ===
+agent        reward   avg_queue   max_queue   avg_wait   throughput
+-------------------------------------------------------------------
+C-Fixed    -35662.6       52.49        40.0     188.64        498.1
+DQN        -16001.9       23.50        22.9      85.10        562.1
+Webster    -22885.6       33.57        33.4     122.14        550.6
+  DQN       +55.2% queue reduction vs C-Fixed
+  Webster   +36.0% queue reduction vs C-Fixed

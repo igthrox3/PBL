@@ -1,15 +1,108 @@
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
+import matplotlib.pyplot as plt
 import numpy as np
 
+from analyze_dqn_audit import analyze_audit
 from evaluate import evaluate
 from models.dqn import DQNAgent
 from plot_training import plot
 
 
 class AnalysisToolsTests(unittest.TestCase):
+    def test_audit_analysis_writes_trends_plot_and_evaluation_findings(self):
+        with tempfile.TemporaryDirectory() as temporary_directory:
+            directory = Path(temporary_directory)
+            audit = directory / "audit"
+            audit.mkdir()
+            fields = (
+                "episode",
+                "scenario",
+                "reward",
+                "avg_queue",
+                "avg_wait",
+                "throughput",
+                "mean_sampled_td_error",
+                "max_sampled_td_error",
+                "weight_drift_l2",
+                "online_target_parameter_gap_l2",
+                "hidden_layer_0_dormant_neuron_ratio",
+                "hidden_layer_1_dormant_neuron_ratio",
+                "replay_action_keep_fraction",
+                "replay_action_switch_fraction",
+                "replay_action_jump_fraction",
+            )
+            metrics_path = audit / "episode_metrics.csv"
+            with metrics_path.open("w", newline="", encoding="utf-8") as output:
+                writer = csv.DictWriter(output, fieldnames=fields)
+                writer.writeheader()
+                for episode, queue in enumerate((5, 6, 8, 10), start=1):
+                    writer.writerow(
+                        {
+                            "episode": episode,
+                            "scenario": "low",
+                            "reward": -queue * 10,
+                            "avg_queue": queue,
+                            "avg_wait": queue * 2,
+                            "throughput": 100,
+                            "mean_sampled_td_error": 2,
+                            "max_sampled_td_error": 10,
+                            "weight_drift_l2": 1,
+                            "online_target_parameter_gap_l2": 0.1,
+                            "hidden_layer_0_dormant_neuron_ratio": 0.2,
+                            "hidden_layer_1_dormant_neuron_ratio": 0.3,
+                            "replay_action_keep_fraction": 0.8,
+                            "replay_action_switch_fraction": 0.1,
+                            "replay_action_jump_fraction": 0.1,
+                        }
+                    )
+
+            worst_path = audit / "top_worst_transitions.csv"
+            with worst_path.open("w", newline="", encoding="utf-8") as output:
+                writer = csv.DictWriter(
+                    output,
+                    fieldnames=(
+                        "episode",
+                        "action_name",
+                        "td_error",
+                        "buffer_age_transitions",
+                        "reward",
+                    ),
+                )
+                writer.writeheader()
+                writer.writerow(
+                    {
+                        "episode": 4,
+                        "action_name": "switch",
+                        "td_error": 15,
+                        "buffer_age_transitions": 2,
+                        "reward": -1,
+                    }
+                )
+
+            evaluation = directory / "evaluation.txt"
+            evaluation.write_text(
+                "=== Low traffic (2 episodes) ===\n"
+                "agent reward avg_queue max_queue avg_wait throughput\n"
+                "C-Fixed -100 10 20 30 100\n"
+                "DQN -80 8 18 25 110\n"
+                "Webster -75 7 15 20 115\n",
+                encoding="utf-8",
+            )
+
+            report_path = analyze_audit(
+                audit, window=2, evaluation_path=evaluation
+            )
+
+            report = report_path.read_text(encoding="utf-8")
+            self.assertIn("worsened", report)
+            self.assertIn("Low:", report)
+            self.assertIn("training_diagnostics.png", report)
+            self.assertTrue(report_path.with_name("training_diagnostics.png").is_file())
+
     def test_evaluate_runs_all_models_and_saves_chart(self):
         with tempfile.TemporaryDirectory() as temporary_directory:
             directory = Path(temporary_directory)
@@ -51,6 +144,30 @@ class AnalysisToolsTests(unittest.TestCase):
 
             self.assertEqual(plot(log_path=log_path, output_path=chart), chart)
             self.assertTrue(chart.is_file())
+
+    def test_plot_training_shows_only_latest_500_episodes(self):
+        with tempfile.TemporaryDirectory() as temporary_directory:
+            directory = Path(temporary_directory)
+            log_path = directory / "dqn_log.npz"
+            metrics = {
+                "rewards": np.arange(650),
+                "avg_queue": np.arange(650),
+                "avg_wait": np.arange(650),
+                "throughput": np.arange(650),
+            }
+            np.savez(log_path, **metrics)
+
+            with patch("matplotlib.pyplot.subplots", wraps=plt.subplots) as subplots:
+                plot(log_path=log_path, output_path=directory / "curves.png")
+
+            figure = subplots.return_value[0]
+            for axis, key in zip(figure.axes, metrics):
+                np.testing.assert_array_equal(
+                    axis.lines[0].get_xdata(), np.arange(150, 650)
+                )
+                np.testing.assert_array_equal(
+                    axis.lines[0].get_ydata(), metrics[key][150:]
+                )
 
 
 if __name__ == "__main__":

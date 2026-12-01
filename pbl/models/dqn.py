@@ -1,5 +1,6 @@
 import os
 import random
+import warnings
 from collections import deque
 from pathlib import Path
 
@@ -41,24 +42,40 @@ class QNetwork(nn.Module):
     def forward(self, x):
         return self.net(x)
 
+    def inspect(self, x):
+        activations = []
+        for layer in self.net:
+            x = layer(x)
+            if isinstance(layer, nn.ReLU):
+                activations.append(x)
+        return x, activations
+
 
 class ReplayBuffer:
     def __init__(self, capacity=50_000):
         self.buf = deque(maxlen=capacity)
 
-    def push(self, *transition):
-        self.buf.append(transition)
+    def push(self, state, action, reward, next_state, done, duration=1):
+        self.buf.append((state, action, reward, next_state, done, duration))
 
     def sample(self, batch_size):
-        batch = random.sample(self.buf, batch_size)
-        s, a, r, ns, d = zip(*batch)
-        return (
+        batch, _ = self.sample_with_indices(batch_size)
+        s, a, r, ns, d, durations = batch
+        return s, a, r, ns, d, durations
+
+    def sample_with_indices(self, batch_size):
+        indices = random.sample(range(len(self.buf)), batch_size)
+        batch = [self.buf[index] for index in indices]
+        s, a, r, ns, d, durations = zip(*batch)
+        tensors = (
             torch.tensor(np.array(s), dtype=torch.float32),
             torch.tensor(a, dtype=torch.long),
             torch.tensor(r, dtype=torch.float32),
             torch.tensor(np.array(ns), dtype=torch.float32),
             torch.tensor(d, dtype=torch.float32),
+            torch.tensor(durations, dtype=torch.float32),
         )
+        return tensors, indices
 
     def __len__(self):
         return len(self.buf)
@@ -72,7 +89,7 @@ class DQNAgent:
         lr=1e-3,
         gamma=0.95,
         eps_start=1.0,
-        eps_end=0.05,
+        eps_end=0.01,
         eps_decay=0.992,
         batch_size=64,
         target_update=200,
@@ -99,6 +116,7 @@ class DQNAgent:
         self.loss_fn = nn.SmoothL1Loss()
         self.buffer = ReplayBuffer(buffer_size)
         self.train_steps = 0
+        self.last_update_diagnostics = None
 
     def act(self, state, greedy=False):
         if not greedy and random.random() < self.eps:
@@ -110,34 +128,115 @@ class DQNAgent:
             )
             return int(self.policy(s).argmax(dim=1).item())
 
-    def update(self, state, action, reward, next_state, done):
-        self.buffer.push(state, action, reward, next_state, float(done))
+    def update(self, state, action, reward, next_state, done, duration=1):
+        if not isinstance(duration, (int, np.integer)) or duration <= 0:
+            raise ValueError("duration must be a positive integer")
+        self.last_update_diagnostics = None
+        self.buffer.push(
+            state, action, reward, next_state, float(done), int(duration)
+        )
         if len(self.buffer) < self.batch_size:
             return None
 
-        s, a, r, ns, d = self.buffer.sample(self.batch_size)
+        sampled, indices = self.buffer.sample_with_indices(self.batch_size)
+        s, a, r, ns, d, durations = sampled
         s = s.to(self.device)
         a = a.to(self.device)
         r = r.to(self.device)
         ns = ns.to(self.device)
         d = d.to(self.device)
+        durations = durations.to(self.device)
 
         q = self.policy(s).gather(1, a.unsqueeze(1)).squeeze(1)
         with torch.no_grad():
             q_next = self.target(ns).max(dim=1).values
-            target = r + self.gamma * q_next * (1.0 - d)
+            discount = torch.pow(torch.full_like(durations, self.gamma), durations)
+            target = r + discount * q_next * (1.0 - d)
+        td_errors = (target - q).detach().abs().cpu().numpy()
+        predictions = q.detach().cpu().numpy()
+        targets = target.detach().cpu().numpy()
+        sampled_transitions = list(self.buffer.buf)
+        details = []
+        for batch_index, buffer_index in enumerate(indices):
+            transition = sampled_transitions[buffer_index]
+            details.append(
+                {
+                    "buffer_age": len(sampled_transitions) - buffer_index,
+                    "state": np.asarray(transition[0], dtype=np.float32).tolist(),
+                    "action": int(transition[1]),
+                    "reward": float(transition[2]),
+                    "next_state": np.asarray(transition[3], dtype=np.float32).tolist(),
+                    "done": bool(transition[4]),
+                    "duration": int(transition[5]),
+                    "q_prediction": float(predictions[batch_index]),
+                    "q_target": float(targets[batch_index]),
+                    "td_error": float(td_errors[batch_index]),
+                }
+            )
 
         loss = self.loss_fn(q, target)
         self.opt.zero_grad()
         loss.backward()
-        nn.utils.clip_grad_norm_(self.policy.parameters(), 10.0)
+        gradient_norm = nn.utils.clip_grad_norm_(self.policy.parameters(), 10.0)
         self.opt.step()
 
         self.train_steps += 1
         if self.train_steps % self.target_update == 0:
             self.target.load_state_dict(self.policy.state_dict())
 
+        self.last_update_diagnostics = {
+            "loss": float(loss.item()),
+            "gradient_norm": float(gradient_norm.item()),
+            "sampled_td_errors": td_errors.tolist(),
+            "sampled_transitions": details,
+        }
         return float(loss.item())
+
+    def inspect_state(self, state):
+        state_tensor = torch.as_tensor(
+            state, dtype=torch.float32, device=self.device
+        ).unsqueeze(0)
+        with torch.no_grad():
+            q_values, activations = self.policy.inspect(state_tensor)
+            target_values = self.target(state_tensor)
+        return {
+            "q_values": q_values[0].cpu().numpy().astype(float).tolist(),
+            "target_q_values": target_values[0].cpu().numpy().astype(float).tolist(),
+            "activations": [
+                activation[0].cpu().numpy().astype(float).tolist()
+                for activation in activations
+            ],
+        }
+
+    def feature_sensitivity(self, state, action):
+        state_tensor = torch.as_tensor(
+            state, dtype=torch.float32, device=self.device
+        ).detach().clone().requires_grad_(True)
+        with torch.enable_grad():
+            action_value = self.policy(state_tensor.unsqueeze(0))[0, action]
+            gradient = torch.autograd.grad(action_value, state_tensor)[0]
+        return gradient.detach().abs().cpu().numpy().astype(float).tolist()
+
+    def parameter_diagnostics(self, initial_policy):
+        policy_squared = 0.0
+        drift_squared = 0.0
+        gap_squared = 0.0
+        target_parameters = dict(self.target.named_parameters())
+        with torch.no_grad():
+            for name, parameter in self.policy.named_parameters():
+                policy_squared += float(torch.sum(parameter**2).item())
+                drift_squared += float(
+                    torch.sum((parameter - initial_policy[name].to(self.device)) ** 2)
+                    .item()
+                )
+                gap_squared += float(
+                    torch.sum((parameter - target_parameters[name]) ** 2).item()
+                )
+        return {
+            "policy_weight_l2": float(np.sqrt(policy_squared)),
+            "weight_drift_l2": float(np.sqrt(drift_squared)),
+            "online_target_parameter_gap_l2": float(np.sqrt(gap_squared)),
+        }
 
     def decay_epsilon(self):
         self.eps = max(self.eps_end, self.eps * self.eps_decay)
@@ -196,6 +295,9 @@ class DQNAgent:
                 "dones": torch.tensor(
                     [item[4] for item in transitions], dtype=torch.float32
                 ),
+                "durations": torch.tensor(
+                    [item[5] for item in transitions], dtype=torch.float32
+                ),
             }
         else:
             replay_buffer = {
@@ -204,11 +306,12 @@ class DQNAgent:
                 "rewards": torch.empty(0),
                 "next_states": torch.empty((0, self.policy.net[0].in_features)),
                 "dones": torch.empty(0),
+                "durations": torch.empty(0),
             }
 
         numpy_state = np.random.get_state()
         payload = {
-            "format": "dqn_training_checkpoint_v1",
+            "format": "dqn_training_checkpoint_v2",
             "config": self._checkpoint_config(),
             "policy": self.policy.state_dict(),
             "target": self.target.state_dict(),
@@ -233,7 +336,10 @@ class DQNAgent:
 
     def load_training_checkpoint(self, path):
         data = torch.load(path, map_location="cpu", weights_only=True)
-        if data.get("format") != "dqn_training_checkpoint_v1":
+        if data.get("format") not in (
+            "dqn_training_checkpoint_v1",
+            "dqn_training_checkpoint_v2",
+        ):
             raise ValueError(f"Unsupported DQN training checkpoint: {path}")
 
         saved_config = data["config"]
@@ -258,14 +364,28 @@ class DQNAgent:
 
         replay = data["replay_buffer"]
         self.buffer = ReplayBuffer(saved_config["buffer_size"])
-        for index in range(len(replay["actions"])):
-            self.buffer.push(
-                replay["states"][index].numpy().copy(),
-                int(replay["actions"][index]),
-                float(replay["rewards"][index]),
-                replay["next_states"][index].numpy().copy(),
-                float(replay["dones"][index]),
-            )
+        if "durations" not in replay:
+            if len(replay["actions"]):
+                warnings.warn(
+                    "Discarding replay data from a checkpoint without action "
+                    "durations; resume will continue with an empty replay buffer.",
+                    RuntimeWarning,
+                    stacklevel=2,
+                )
+        else:
+            if len(replay["durations"]) != len(replay["actions"]):
+                raise ValueError(
+                    f"Replay durations do not match actions in checkpoint: {path}"
+                )
+            for index in range(len(replay["actions"])):
+                self.buffer.push(
+                    replay["states"][index].numpy().copy(),
+                    int(replay["actions"][index]),
+                    float(replay["rewards"][index]),
+                    replay["next_states"][index].numpy().copy(),
+                    float(replay["dones"][index]),
+                    int(replay["durations"][index]),
+                )
 
         rng = data["rng"]
         random.setstate(rng["python"])

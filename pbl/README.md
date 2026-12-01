@@ -95,6 +95,16 @@ model to `checkpoints/dqn.pt`, the resumable training state to
 It prints progress after each episode and saves a full checkpoint every 10
 episodes, so an unexpected shutdown can lose at most the episodes since the
 last checkpoint. Use `--log-every N` to print progress every N episodes.
+The DQN update accounts for the simulated seconds covered by each action when
+discounting rewards and future values.
+Each run also creates a unique audit directory beside the model checkpoint
+(default: `checkpoints/audit/`) with per-decision and per-second CSV traces,
+network/replay diagnostics, worst sampled TD-error transitions, replay slices,
+full checkpoints every 25 episodes, and fixed-seed evaluation traces. Resuming
+continues the same audit directory. See [AUDIT_DATA.md](./AUDIT_DATA.md) for
+field definitions and interpretation notes. Progress output and saved training
+logs include elapsed time since the previous log and cumulative training time;
+cumulative time continues from the latest resumable checkpoint.
 
 If you pause before the batch finishes, resume it with:
 
@@ -142,6 +152,21 @@ python plot_training.py --agent dqn
 This reads `checkpoints/dqn_log.npz` and saves reward, average queue, average
 waiting time, and throughput curves to `checkpoints/dqn_curves.png`. Use
 `--log` and `--output` to select different paths.
+
+Analyze the detailed audit after or during a run:
+
+```sh
+python analyze_dqn_audit.py \
+  --audit checkpoints/audit/training_YYYYMMDDTHHMMSS.ffffffZ \
+  --evaluation evalutaion_dqn/1.txt
+```
+
+This compares recent and preceding per-scenario windows, charts queue/reward/
+wait/TD-error/replay-action/dormancy trends, and writes `analysis_report.md`
+and `training_diagnostics.png` under the audit's `analysis/` directory. The
+optional evaluation text report compares DQN with C-Fixed and Webster.
+`--window N` changes the number of per-scenario episodes in each trend window.
+The flags are investigation leads, not automatic proof of a root cause.
 
 ------------------------------------------
 ### Author

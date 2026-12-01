@@ -98,3 +98,7 @@ ENV/
 
 #pyCharm code
 .idea/
+
+# Generated DQN forensic audit data
+/audit/
+/checkpoints/audit/**/analysis/

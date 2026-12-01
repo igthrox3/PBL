@@ -102,8 +102,10 @@ class TrafficEnvPBL:
 
     def _sampleEpisodeArrivalRates(self):
         if self.fixed_arrival_rates is not None:
+            self.scenario_name = "custom"
             return self.fixed_arrival_rates.copy()
         scenario_name = self.rng.choice(list(self.scenario_rates.keys()))
+        self.scenario_name = str(scenario_name)
         base = self.scenario_rates[scenario_name]
         jitter = self.rng.uniform(0.8, 1.2, size=len(DIRECTIONS)).astype(np.float32)
         return np.maximum(0.01, base * jitter)
@@ -120,7 +122,17 @@ class TrafficEnvPBL:
         self.step_count = 0
         self.cars_passed = 0
         self.max_queue_seen = 0
-        self.history = {"queue": [], "wait": [], "throughput": []}
+        self.history = {
+            "queue": [],
+            "wait": [],
+            "throughput": [],
+            "reward": [],
+            "queues_by_direction": [],
+            "waits_by_direction": [],
+            "since_last_green": [],
+            "time_in_green": [],
+            "phase": [],
+        }
 
         # Advance initial min_green locked seconds so reset() starts at a real decision point.
         for _ in range(self.min_green):
@@ -170,17 +182,27 @@ class TrafficEnvPBL:
         self.history["queue"].append(int(np.sum(self.queues)))
         self.history["wait"].append(float(np.sum(self.waiting)))
         self.history["throughput"].append(passed)
+        self.history["queues_by_direction"].append(self.queues.copy())
+        self.history["waits_by_direction"].append(self.waiting.copy())
+        self.history["since_last_green"].append(self.since_last_green.copy())
+        self.history["time_in_green"].append(int(self.time_in_green))
+        self.history["phase"].append(int(self.phase))
 
-        return -float(np.sum(self.queues)) - 0.1 * float(np.sum(self.waiting))
+        reward = -float(np.sum(self.queues)) - 0.1 * float(np.sum(self.waiting))
+        self.history["reward"].append(reward)
+        return reward
 
     def step(self, action):
         # Enforce max_green starvation guard
         if action == ACTION_KEEP and self.time_in_green >= self.max_green:
             action = ACTION_JUMP
+        applied_action = action
 
-        total_reward = 0.0
+        starting_step = self.step_count
+        reward_sequence = []
+        target_phase = self.phase
         if action == ACTION_KEEP:
-            total_reward += self._simulateOneSecond(is_yellow=False)
+            reward_sequence.append(self._simulateOneSecond(is_yellow=False))
             self.time_in_green += 1
         else:
             if action == ACTION_SWITCH:
@@ -190,28 +212,59 @@ class TrafficEnvPBL:
                     self.queues, self.waiting, self.since_last_green, self.phase
                 )
 
-            total_reward -= 0.5  # small phase-switch penalty
             for _ in range(self.yellow_time):
                 if self.step_count >= self.max_steps:
                     break
-                total_reward += self._simulateOneSecond(is_yellow=True)
+                step_reward = self._simulateOneSecond(is_yellow=True)
+                if not reward_sequence:
+                    step_reward -= 0.5
+                reward_sequence.append(step_reward)
 
             self.phase = target_phase
             self.time_in_green = 0
             for _ in range(self.min_green):
                 if self.step_count >= self.max_steps:
                     break
-                total_reward += self._simulateOneSecond(is_yellow=False)
+                step_reward = self._simulateOneSecond(is_yellow=False)
+                if not reward_sequence:
+                    step_reward -= 0.5
+                reward_sequence.append(step_reward)
                 self.time_in_green += 1
 
         done = self.step_count >= self.max_steps
+        step_trace = []
+        for offset, step_reward in enumerate(reward_sequence):
+            history_index = starting_step + offset
+            step_trace.append(
+                {
+                    "sim_second": history_index + 1,
+                    "phase": self.history["phase"][history_index],
+                    "queues": self.history["queues_by_direction"][
+                        history_index
+                    ].copy(),
+                    "waiting": self.history["waits_by_direction"][
+                        history_index
+                    ].copy(),
+                    "since_last_green": self.history["since_last_green"][
+                        history_index
+                    ].copy(),
+                    "time_in_green": self.history["time_in_green"][history_index],
+                    "throughput": self.history["throughput"][history_index],
+                    "reward": step_reward,
+                }
+            )
         info = {
             "queues": self.queues.copy(),
             "waiting": self.waiting.copy(),
             "phase": self.phase,
             "cars_passed": self.cars_passed,
+            "applied_action": applied_action,
+            "target_phase": target_phase,
+            "step_trace": step_trace,
+            "duration": self.step_count - starting_step,
+            "reward_sequence": reward_sequence,
         }
-        return self._getState(), float(total_reward), done, info
+        return self._getState(), float(sum(reward_sequence)), done, info
 
     def metrics(self):
         return {

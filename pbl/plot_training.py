@@ -7,6 +7,7 @@ from models.dqn import DEFAULT_CHECKPOINT_PATH
 
 
 DEFAULT_LOG_PATH = DEFAULT_CHECKPOINT_PATH.parent / "dqn_log.npz"
+MAX_POINTS = 500
 
 
 def plot(agent_name="dqn", log_path=DEFAULT_LOG_PATH, output_path=None):
@@ -30,6 +31,9 @@ def plot(agent_name="dqn", log_path=DEFAULT_LOG_PATH, output_path=None):
     lengths = {len(values) for values in metrics.values()}
     if len(lengths) != 1 or not lengths or next(iter(lengths)) == 0:
         raise ValueError(f"Training log {log_path} must contain aligned episode data")
+    episode_count = next(iter(lengths))
+    start_index = max(0, episode_count - MAX_POINTS)
+    episodes = np.arange(start_index, episode_count)
 
     import matplotlib.pyplot as plt
 
@@ -41,7 +45,7 @@ def plot(agent_name="dqn", log_path=DEFAULT_LOG_PATH, output_path=None):
         ("throughput", "Episode throughput", "tab:purple"),
     )
     for axis, (key, title, color) in zip(axes, charts):
-        axis.plot(metrics[key], color=color)
+        axis.plot(episodes, metrics[key][start_index:], color=color)
         axis.set_title(title)
         axis.set_xlabel("episode")
         axis.grid(axis="y", alpha=0.3)
