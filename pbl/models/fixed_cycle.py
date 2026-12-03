@@ -5,6 +5,7 @@ import json
 import math
 from pathlib import Path
 
+from models.live_audit import buildReportPaths, saveLiveSimulationTextAndCsv
 from screens.screens import (
     drawFinalStats, drawLiveStats, drawSpeedControl, speedSliderTrack,
     updateSpeedFromMouse,
@@ -143,6 +144,7 @@ class Vehicle(pygame.sprite.Sprite):
         self.x = x[direction][lane]
         self.y = y[direction][lane]
         self.crossed = 0
+        self.isWaiting = False
         self.waitingTimeSeconds = 0
         self.waitingStatsRecorded = False
         self.willTurn = will_turn
@@ -193,17 +195,19 @@ class Vehicle(pygame.sprite.Sprite):
         screen.blit(self.image, (self.x, self.y))
 
     def move(self):
-        global rotationAngle
-        originalX, originalY = self.x, self.y
-        originalRotationAngle = rotationAngle
-        rotationAngle = BASE_ROTATION_ANGLE * simulationSpeedMultiplier
-        try:
+        steps = max(1, int(simulationSpeedMultiplier))
+        blockedSteps = 0
+        for _ in range(steps):
+            prevX, prevY, prevAngle = self.x, self.y, self.rotateAngle
             self._moveAtNormalSpeed()
-        finally:
-            rotationAngle = originalRotationAngle
-
-        self.x = originalX + (self.x - originalX) * simulationSpeedMultiplier
-        self.y = originalY + (self.y - originalY) * simulationSpeedMultiplier
+            if (
+                not self.crossed
+                and self.x == prevX
+                and self.y == prevY
+                and self.rotateAngle == prevAngle
+            ):
+                blockedSteps += 1
+        self.isWaiting = not self.crossed and blockedSteps > (steps // 2)
 
     def _moveAtNormalSpeed(self):
         if(self.direction=='right'):
@@ -450,7 +454,7 @@ def printStatus():
 def getCurrentDirectionQueues():
     counts = {direction: 0 for direction in arrivalDirections}
     for vehicle in simulation:
-        if not vehicle.crossed:
+        if isVehicleInQueue(vehicle):
             counts[vehicle.direction] += 1
     return counts
 
@@ -458,7 +462,7 @@ def getCurrentDirectionStats():
     queues = {direction: 0 for direction in arrivalDirections}
     waits = {direction: 0 for direction in arrivalDirections}
     for vehicle in simulation:
-        if not vehicle.crossed:
+        if isVehicleInQueue(vehicle):
             queues[vehicle.direction] += 1
             if vehicle.waitingTimeSeconds > waits[vehicle.direction]:
                 waits[vehicle.direction] = vehicle.waitingTimeSeconds
@@ -585,25 +589,12 @@ def spawnArrivals(arrivalRates):
     return spawnedCount, arrivalsByLane
 
 def isVehicleInQueue(vehicle):
-    return not vehicle.crossed
+    return not vehicle.crossed and vehicle.isWaiting
 
 def updateLiveStats(stats, spawnedCount, arrivalsByLane):
     stats["elapsed_seconds"] += 1
     stats["total_arrivals"] += spawnedCount
     queueCounts = {direction: 0 for direction in arrivalDirections}
-    greenDirection = directionNumbers[currentGreen]
-    for direction in arrivalDirections:
-        for lane in (1, 2):
-            queue = min(
-                stats["lane_queues"][direction][lane]
-                + arrivalsByLane[direction][lane],
-                40,
-            )
-            if direction == greenDirection and currentYellow == 0 and queue > 0:
-                queue -= 1
-            stats["lane_queues"][direction][lane] = queue
-            queueCounts[direction] += queue
-        stats["queue_by_direction"][direction] += queueCounts[direction]
 
     for vehicle in simulation:
         if vehicle.crossed:
@@ -617,6 +608,10 @@ def updateLiveStats(stats, spawnedCount, arrivalsByLane):
                 vehicle.waitingStatsRecorded = True
         elif isVehicleInQueue(vehicle):
             vehicle.waitingTimeSeconds += 1
+            queueCounts[vehicle.direction] += 1
+
+    for direction in arrivalDirections:
+        stats["queue_by_direction"][direction] += queueCounts[direction]
 
     queueCount = sum(queueCounts.values())
     stats["queue_total"] += queueCount
@@ -876,7 +871,44 @@ def runSimulation(
         )
         pygame.display.flip()
 
+    finalMetrics = getStatsMetrics(liveStats)
+    directionCounts = {
+        direction: vehicles[direction]["crossed"] for direction in arrivalDirections
+    }
+    runNumber, pngPath, txtPath, csvPath = buildReportPaths(
+        modelLabel,
+        trafficScenario["label"],
+        runDurationSeconds,
+    )
+    savedReportNote = (
+        f"Saved report #{runNumber} to live_simulation_audit/{pngPath.name}"
+    )
+
     pygame.display.set_caption("SIMULATION COMPLETE")
+    drawFinalStats(
+        displaySurface,
+        finalMetrics,
+        trafficScenario["label"],
+        runDurationSeconds,
+        modelLabel=modelLabel,
+        savedReportNote=savedReportNote,
+    )
+    pygame.display.flip()
+    pygame.image.save(displaySurface, str(pngPath))
+    saveLiveSimulationTextAndCsv(
+        runNumber=runNumber,
+        txtPath=txtPath,
+        csvPath=csvPath,
+        pngPath=pngPath,
+        modelLabel=modelLabel,
+        scenarioLabel=trafficScenario["label"],
+        runDurationSeconds=runDurationSeconds,
+        metrics=finalMetrics,
+        liveStats=liveStats,
+        directionCounts=directionCounts,
+    )
+    print(f"[Audit] Saved live simulation report #{runNumber} -> {pngPath} & {txtPath}")
+
     summaryClock = pygame.time.Clock()
     while True:
         for event in pygame.event.get():
@@ -887,10 +919,11 @@ def runSimulation(
                 sys.exit()
         drawFinalStats(
             displaySurface,
-            getStatsMetrics(liveStats),
+            finalMetrics,
             trafficScenario["label"],
             runDurationSeconds,
             modelLabel=modelLabel,
+            savedReportNote=savedReportNote,
         )
         pygame.display.flip()
         summaryClock.tick(60)

@@ -1,0 +1,5 @@
+run_number,timestamp,model,scenario,duration_seconds,elapsed_seconds,avg_arrivals_per_s,avg_queue_vehicles,avg_wait_seconds,throughput_per_s,total_vehicles_passed,crossed_right,crossed_down,crossed_left,crossed_up,report_png,report_txt
+1,2026-12-03 18:14:00,Deep Q-Learning,High,600,600,1.16,63.55,63.3,0.94,564,183,99,140,142,1_deep_q_learning_high_600s.png,1_deep_q_learning_high_600s.txt
+2,2026-12-03 18:15:32,Webster Model,High,600,600,1.18,48.54,52.5,0.96,578,210,111,174,83,2_webster_model_high_600s.png,2_webster_model_high_600s.txt
+3,2026-12-03 18:22:27,Webster Model,High,500,500,1.21,52.01,49.8,1.03,515,158,95,178,84,3_webster_model_high_500s.png,3_webster_model_high_500s.txt
+4,2026-12-03 18:23:06,Deep Q-Learning,High,500,500,1.08,52.46,44.8,0.88,438,168,55,150,65,4_deep_q_learning_high_500s.png,4_deep_q_learning_high_500s.txt

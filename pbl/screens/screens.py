@@ -76,6 +76,7 @@ def drawFinalStats(
     scenarioLabel,
     runDurationSeconds,
     modelLabel="Fixed cycle",
+    savedReportNote="",
 ):
     screenWidth, screenHeight = displaySurface.get_size()
     backgroundColor = (13, 22, 38)
@@ -117,6 +118,13 @@ def drawFinalStats(
         displaySurface.blit(labelText, (cardRect.x + 24, cardRect.y + 22))
         valueText = renderUiText(value, 27, accentColor, True)
         displaySurface.blit(valueText, (cardRect.x + 24, cardRect.y + 56))
+
+    if savedReportNote:
+        savedText = renderUiText(savedReportNote, 14, (130, 192, 160))
+        displaySurface.blit(
+            savedText,
+            savedText.get_rect(center=(screenWidth // 2, screenHeight - 72)),
+        )
 
     instruction = renderUiText("Press Esc or close the window to exit.", 15, mutedColor)
     displaySurface.blit(
