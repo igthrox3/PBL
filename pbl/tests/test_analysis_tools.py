@@ -7,7 +7,7 @@ import matplotlib.pyplot as plt
 import numpy as np
 
 from analyze_dqn_audit import analyze_audit
-from evaluate import evaluate
+from evaluate import _plot_results, evaluate
 from models.dqn import DQNAgent
 from plot_training import plot
 
@@ -130,6 +130,27 @@ class AnalysisToolsTests(unittest.TestCase):
                         for model_results in scenario_results.values()
                     )
                 )
+            self.assertTrue(chart.is_file())
+
+    def test_evaluation_chart_bar_values_can_be_hidden(self):
+        results = {
+            "low": {
+                model: {
+                    "avg_queue": [1.0],
+                    "avg_wait": [2.0],
+                    "max_queue": [3.0],
+                    "throughput": [4.0],
+                }
+                for model in ("fixed_cycle", "dqn", "webster")
+            }
+        }
+        with tempfile.TemporaryDirectory() as temporary_directory:
+            chart = Path(temporary_directory) / "evaluation.png"
+            with patch("matplotlib.pyplot.subplots", wraps=plt.subplots) as subplots:
+                _plot_results(results, chart, show_bar_values=False)
+
+            figure = subplots.return_value[0]
+            self.assertTrue(all(len(axis.texts) == 0 for axis in figure.axes))
             self.assertTrue(chart.is_file())
 
     def test_plot_training_saves_chart_from_training_log(self):

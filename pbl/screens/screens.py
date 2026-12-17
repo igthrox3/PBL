@@ -309,12 +309,15 @@ def runComparisonSetup():
     durationText = ""
     errorMessage = ""
     showStatistics = False
+    showBarValues = True
     screenWidth, screenHeight = displaySurface.get_size()
     panelRect = pygame.Rect(0, 0, 1000, 640)
     panelRect.center = (screenWidth // 2, screenHeight // 2)
     inputRect = pygame.Rect(panelRect.centerx - 230, panelRect.y + 355, 460, 58)
     checkboxRect = pygame.Rect(panelRect.centerx - 200, panelRect.y + 480, 24, 24)
     checkboxLabelRect = pygame.Rect(checkboxRect.right + 12, checkboxRect.y - 2, 420, 28)
+    barValuesCheckboxRect = pygame.Rect(panelRect.centerx - 200, panelRect.y + 520, 24, 24)
+    barValuesLabelRect = pygame.Rect(barValuesCheckboxRect.right + 12, barValuesCheckboxRect.y - 2, 420, 28)
     startRect = pygame.Rect(panelRect.centerx - 190, panelRect.bottom - 72, 180, 48)
     backRect = pygame.Rect(panelRect.centerx + 10, panelRect.bottom - 72, 180, 48)
     models = (
@@ -343,7 +346,7 @@ def runComparisonSetup():
                 elif event.key in (pygame.K_RETURN, pygame.K_KP_ENTER):
                     duration = parseRunDuration(durationText)
                     if duration is not None:
-                        return duration, showStatistics
+                        return duration, showStatistics, showBarValues
                     errorMessage = durationErrorMessage(None)
                 elif event.unicode in "0123456789" and len(durationText) < 8:
                     durationText += event.unicode
@@ -351,10 +354,12 @@ def runComparisonSetup():
             if event.type == pygame.MOUSEBUTTONDOWN and event.button == 1:
                 if checkboxRect.collidepoint(event.pos) or checkboxLabelRect.collidepoint(event.pos):
                     showStatistics = not showStatistics
+                elif barValuesCheckboxRect.collidepoint(event.pos) or barValuesLabelRect.collidepoint(event.pos):
+                    showBarValues = not showBarValues
                 elif startRect.collidepoint(event.pos):
                     duration = parseRunDuration(durationText)
                     if duration is not None:
-                        return duration, showStatistics
+                        return duration, showStatistics, showBarValues
                     errorMessage = durationErrorMessage(None)
                 elif backRect.collidepoint(event.pos):
                     return None
@@ -429,6 +434,29 @@ def runComparisonSetup():
         checkboxTextColor = inkColor if checkboxRect.collidepoint(mousePosition) else mutedColor
         checkboxText = renderUiText("Show detailed statistics below the graph", 15, checkboxTextColor)
         displaySurface.blit(checkboxText, (checkboxLabelRect.x, checkboxLabelRect.y + 4))
+
+        pygame.draw.rect(
+            displaySurface,
+            accentColor if showBarValues else borderColor,
+            barValuesCheckboxRect,
+            width=2,
+            border_radius=4,
+        )
+        if showBarValues:
+            pygame.draw.lines(
+                displaySurface,
+                accentColor,
+                False,
+                (
+                    (barValuesCheckboxRect.x + 5, barValuesCheckboxRect.y + 12),
+                    (barValuesCheckboxRect.x + 10, barValuesCheckboxRect.y + 17),
+                    (barValuesCheckboxRect.x + 19, barValuesCheckboxRect.y + 6),
+                ),
+                3,
+            )
+        barValuesTextColor = inkColor if barValuesLabelRect.collidepoint(mousePosition) else mutedColor
+        barValuesText = renderUiText("Show numbers above graph columns", 15, barValuesTextColor)
+        displaySurface.blit(barValuesText, (barValuesLabelRect.x, barValuesLabelRect.y + 4))
 
         startColor = (29, 92, 199) if startRect.collidepoint(mousePosition) else accentColor
         backColor = (38, 56, 83) if backRect.collidepoint(mousePosition) else (31, 45, 68)

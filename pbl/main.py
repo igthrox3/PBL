@@ -36,7 +36,7 @@ def main():
             comparisonSetup = runComparisonSetup()
             if comparisonSetup is None:
                 continue
-            selectedDuration, showStatistics = comparisonSetup
+            selectedDuration, showStatistics, showBarValues = comparisonSetup
             if not DEFAULT_CHECKPOINT_PATH.is_file():
                 showModelNotReady(
                     "Deep Q-Learning checkpoint missing",
@@ -50,6 +50,7 @@ def main():
                 checkpoint_path=DEFAULT_CHECKPOINT_PATH,
                 output_path=DEFAULT_OUTPUT_PATH,
                 show_statistics=showStatistics,
+                show_bar_values=showBarValues,
             )
             showComparisonGraph(
                 DEFAULT_OUTPUT_PATH,

@@ -114,6 +114,7 @@ def evaluate(
     checkpoint_path=DEFAULT_CHECKPOINT_PATH,
     output_path=DEFAULT_OUTPUT_PATH,
     show_statistics=True,
+    show_bar_values=True,
 ):
     if n_episodes <= 0:
         raise ValueError("episodes must be greater than zero")
@@ -178,7 +179,12 @@ def evaluate(
         if show_statistics:
             _print_scenario_results(scenario_name, scenario_results, n_episodes)
 
-    _plot_results(all_results, output_path, steps_per_run=steps_per_episode)
+    _plot_results(
+        all_results,
+        output_path,
+        steps_per_run=steps_per_episode,
+        show_bar_values=show_bar_values,
+    )
     return all_results
 
 
@@ -217,7 +223,12 @@ def _print_scenario_results(scenario_name, results, n_episodes):
             )
 
 
-def _plot_results(all_results, output_path, steps_per_run=None):
+def _plot_results(
+    all_results,
+    output_path,
+    steps_per_run=None,
+    show_bar_values=True,
+):
     import matplotlib.pyplot as plt
 
     scenarios = list(all_results)
@@ -226,6 +237,7 @@ def _plot_results(all_results, output_path, steps_per_run=None):
     x = np.arange(len(scenarios))
     bar_width = 0.8 / len(model_names)
     for axis, (key, title) in zip(axes, METRICS):
+        labeled_bars = []
         for model_index, model_name in enumerate(model_names):
             values = [
                 np.mean(all_results[scenario][model_name][key])
@@ -239,14 +251,26 @@ def _plot_results(all_results, output_path, steps_per_run=None):
                 label=MODEL_LABELS[model_name],
                 color=MODEL_COLORS[model_name],
             )
-            for bar, value in zip(bars, values):
+            labeled_bars.extend(zip(bars, values))
+        if show_bar_values:
+            axis.margins(y=0.16)
+            y_range = axis.get_ylim()[1] - axis.get_ylim()[0]
+            for bar, value in labeled_bars:
                 axis.text(
                     bar.get_x() + bar.get_width() / 2,
-                    bar.get_height(),
+                    bar.get_height() + 0.025 * y_range,
                     f"{value:.1f}",
                     ha="center",
                     va="bottom",
-                    fontsize=7,
+                    fontsize=8,
+                    fontweight="bold",
+                    color="#202020",
+                    bbox={
+                        "facecolor": "white",
+                        "edgecolor": "none",
+                        "alpha": 0.82,
+                        "pad": 0.8,
+                    },
                 )
         axis.set_xticks(x)
         axis.set_xticklabels([scenario.title() for scenario in scenarios])
