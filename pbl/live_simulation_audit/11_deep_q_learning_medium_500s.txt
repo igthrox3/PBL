@@ -1,0 +1,19 @@
+=== Live Simulation Report #11 ===
+Timestamp      : 2026-12-17 23:19:34
+Model          : Deep Q-Learning
+Scenario       : Medium traffic
+Target Duration: 500 s
+
+--- Final Statistics ---
+Elapsed time          : 500 s
+Average arrivals      : 0.71 /s
+Average queue         : 12.65 vehicles
+Average wait          : 19.6 s / vehicle
+Throughput            : 0.62 /s
+Total vehicles passed : 310
+
+--- Direction-wise Summary ---
+right  | passed:  110 | avg_queue:  4.81 | avg_wait:  20.1 s
+down   | passed:   54 | avg_queue:  2.37 | avg_wait:  21.2 s
+left   | passed:   98 | avg_queue:  3.61 | avg_wait:  18.4 s
+up     | passed:   48 | avg_queue:  1.86 | avg_wait:  18.9 s
