@@ -355,13 +355,13 @@ def runLauncher(trafficScenarios):
     )
     clock = pygame.time.Clock()
 
-    background = (246, 248, 252)
-    ink = (26, 39, 61)
-    muted = (87, 102, 122)
-    accent = (39, 112, 228)
-    card = (255, 255, 255)
-    border = (226, 232, 241)
-    softBlue = (239, 245, 255)
+    background = (13, 22, 38)
+    ink = (250, 252, 255)
+    muted = (169, 186, 208)
+    accent = (79, 157, 255)
+    card = (20, 34, 57)
+    border = (52, 70, 96)
+    softBlue = (30, 48, 75)
     options = ["C-Fixed Signal", "Deep Q-Learning", "Webster Model"]
     font = pygame.font.SysFont("arial", 18)
     smallFont = pygame.font.SysFont("arial", 15)
@@ -436,22 +436,22 @@ def runLauncher(trafficScenarios):
         screen.fill(background)
 
         sidebarRect = pygame.Rect(0, 0, 410, 760)
-        pygame.draw.rect(screen, (20, 83, 73), sidebarRect, border_radius=20)
+        pygame.draw.rect(screen, (17, 31, 51), sidebarRect, border_radius=20)
         screen.set_clip(sidebarRect)
-        pygame.draw.circle(screen, (29, 103, 91), (360, 55), 132)
-        pygame.draw.circle(screen, (24, 94, 83), (30, 690), 152)
-        pygame.draw.rect(screen, (56, 197, 176), (45, 39, 40, 40), border_radius=11)
+        pygame.draw.circle(screen, (31, 53, 86), (360, 55), 132)
+        pygame.draw.circle(screen, (25, 45, 75), (30, 690), 152)
+        pygame.draw.rect(screen, accent, (45, 39, 40, 40), border_radius=11)
         pygame.draw.circle(screen, (255, 255, 255), (65, 59), 10, width=3)
         pygame.draw.circle(screen, (255, 255, 255), (65, 59), 3)
-        drawText("TRAFFIC LAB", smallFont, (236, 248, 245), (98, 50))
+        drawText("TRAFFIC LAB", smallFont, (213, 226, 246), (98, 50))
 
         heroRect = pygame.Rect(22, 118, 366, 157)
-        pygame.draw.rect(screen, (43, 111, 100), heroRect, border_radius=17)
-        pygame.draw.rect(screen, (72, 139, 127), heroRect, width=1, border_radius=17)
+        pygame.draw.rect(screen, (29, 49, 78), heroRect, border_radius=17)
+        pygame.draw.rect(screen, (52, 70, 96), heroRect, width=1, border_radius=17)
         drawText("Smarter signals,", titleFont, (255, 255, 255), (46, 139))
         drawText("smoother streets.", titleFont, (255, 255, 255), (46, 179))
-        drawText("Explore strategies for managing", smallFont, (223, 239, 235), (48, 226))
-        drawText("traffic at a busy intersection.", smallFont, (223, 239, 235), (48, 248))
+        drawText("Explore strategies for managing", smallFont, (210, 221, 237), (48, 226))
+        drawText("traffic at a busy intersection.", smallFont, (210, 221, 237), (48, 248))
 
         road = pygame.Rect(40, 298, 330, 242)
         pygame.draw.rect(screen, (62, 75, 91), road, border_radius=17)
@@ -480,13 +480,13 @@ def runLauncher(trafficScenarios):
             pygame.draw.rect(screen, color, (x, y, 34, 16), border_radius=6)
 
         signalPanel = pygame.Rect(62, 554, 74, 103)
-        pygame.draw.rect(screen, (39, 111, 99), signalPanel, border_radius=14)
-        pygame.draw.rect(screen, (79, 148, 136), signalPanel, width=1, border_radius=14)
+        pygame.draw.rect(screen, (38, 56, 83), signalPanel, border_radius=14)
+        pygame.draw.rect(screen, (52, 70, 96), signalPanel, width=1, border_radius=14)
         for y, color in ((575, (244, 92, 100)), (605, (249, 194, 76)), (635, (66, 202, 147))):
             pygame.draw.circle(screen, color, (99, y), 8)
-        drawText("Live intersection view", smallFont, (239, 249, 246), (154, 573))
-        drawText("Choose a model to get started", smallFont, (209, 232, 226), (154, 599))
-        drawText("SOFTWARE DEVELOPED BY SJEC STUDENTS", statusFont, (187, 216, 209), (46, 710))
+        drawText("Live intersection view", smallFont, (250, 252, 255), (154, 573))
+        drawText("Choose a model to get started", smallFont, (169, 186, 208), (154, 599))
+        drawText("SOFTWARE DEVELOPED BY SJEC STUDENTS", statusFont, (169, 186, 208), (46, 710))
         screen.set_clip(None)
 
         drawText("MODEL SELECTION", statusFont, accent, (450, 78))
@@ -494,12 +494,12 @@ def runLauncher(trafficScenarios):
         drawText("Select a signal-control model for your simulation.", smallFont, muted, (452, 151))
 
         panelRect = pygame.Rect(440, 195, 540, 475)
-        pygame.draw.rect(screen, (231, 236, 244), panelRect.move(0, 7), border_radius=20)
+        pygame.draw.rect(screen, (8, 15, 28), panelRect.move(0, 7), border_radius=20)
         pygame.draw.rect(screen, card, panelRect, border_radius=20)
         drawText("Select a model", headingFont, ink, (480, 230))
         drawText("Choose a traffic level after selecting a model.", smallFont, muted, (480, 266))
 
-        pygame.draw.rect(screen, (255, 255, 255), dropdownRect, border_radius=12)
+        pygame.draw.rect(screen, (13, 22, 38), dropdownRect, border_radius=12)
         pygame.draw.rect(screen, accent if dropdownOpen else border, dropdownRect, width=2, border_radius=12)
         drawText(selectedModel or "Choose a model", font, ink, (510, 369))
         chevronY = 378 if dropdownOpen else 374
@@ -511,7 +511,7 @@ def runLauncher(trafficScenarios):
             2,
         )
 
-        pygame.draw.circle(screen, (230, 239, 253), (500, 482), 14)
+        pygame.draw.circle(screen, (31, 53, 86), (500, 482), 14)
         drawText("2", statusFont, accent, (500, 482), centered=True)
         drawText("Next: choose traffic intensity", smallFont, ink, (524, 471))
         drawText(
@@ -555,7 +555,7 @@ def runLauncher(trafficScenarios):
                 hovered = buttonRect.collidepoint(mousePosition)
                 pygame.draw.rect(
                     screen,
-                    softBlue if hovered else (248, 250, 253),
+                    softBlue if hovered else card,
                     buttonRect,
                     border_radius=10,
                 )
