@@ -357,17 +357,17 @@ def runLauncher(trafficScenarios):
 
     background = (246, 248, 252)
     ink = (26, 39, 61)
-    muted = (112, 126, 148)
+    muted = (88, 104, 128)
     accent = (39, 112, 228)
     card = (255, 255, 255)
     border = (226, 232, 241)
     softBlue = (239, 245, 255)
     options = ["C-Fixed Signal", "Deep Q-Learning", "Webster Model"]
-    font = pygame.font.SysFont("segoeui", 17)
-    smallFont = pygame.font.SysFont("segoeui", 14)
-    titleFont = pygame.font.SysFont("segoeui", 35, bold=True)
-    headingFont = pygame.font.SysFont("segoeui", 25, bold=True)
-    statusFont = pygame.font.SysFont("segoeui", 10, bold=True)
+    font = pygame.font.SysFont("arial", 19)
+    smallFont = pygame.font.SysFont("arial", 16)
+    titleFont = pygame.font.SysFont("arial", 37, bold=True)
+    headingFont = pygame.font.SysFont("arial", 27, bold=True)
+    statusFont = pygame.font.SysFont("arial", 12, bold=True)
     dropdownRect = pygame.Rect(530, 360, 490, 58)
     dropdownOpen = False
     noticeOpen = False
@@ -437,7 +437,7 @@ def runLauncher(trafficScenarios):
 
         # Dark branded panel and a simple illustrated intersection.
         pygame.draw.rect(screen, (20, 35, 61), (0, 0, 430, 760))
-        pygame.draw.circle(screen, (31, 53, 86), (375, 95), 165)
+        pygame.draw.circle(screen, (31, 53, 86), (320, 95), 110)
         pygame.draw.circle(screen, (25, 45, 75), (65, 675), 190)
         pygame.draw.rect(screen, (31, 51, 80), (58, 50, 42, 42), border_radius=12)
         pygame.draw.rect(screen, (46, 125, 240), (69, 61, 20, 20), border_radius=6)
@@ -445,8 +445,8 @@ def runLauncher(trafficScenarios):
         drawText("TRAFFIC LAB", smallFont, (213, 226, 246), (112, 63))
         drawText("Smarter signals,", titleFont, (255, 255, 255), (58, 145))
         drawText("smoother streets.", titleFont, (255, 255, 255), (58, 188))
-        drawText("Explore strategies for managing", smallFont, (185, 199, 220), (60, 253))
-        drawText("traffic at a busy intersection.", smallFont, (185, 199, 220), (60, 276))
+        drawText("Explore strategies for managing", smallFont, (210, 221, 237), (60, 253))
+        drawText("traffic at a busy intersection.", smallFont, (210, 221, 237), (60, 280))
 
         road = pygame.Rect(50, 390, 330, 170)
         pygame.draw.rect(screen, (60, 72, 89), road, border_radius=18)
@@ -467,8 +467,8 @@ def runLauncher(trafficScenarios):
         pygame.draw.rect(screen, (38, 56, 83), signalPanel, border_radius=14)
         for y, color in ((616, (239, 91, 94)), (647, (244, 190, 77)), (678, (70, 194, 137))):
             pygame.draw.circle(screen, color, (114, y), 8)
-        drawText("Live intersection view", smallFont, (185, 199, 220), (174, 632))
-        drawText("Choose a model to get started", smallFont, (185, 199, 220), (174, 656))
+        drawText("Live intersection view", smallFont, (210, 221, 237), (174, 632))
+        drawText("Choose a model to get started", smallFont, (210, 221, 237), (174, 660))
 
         drawText("MODEL SELECTION", statusFont, accent, (490, 79))
         drawText("Choose your strategy", titleFont, ink, (490, 105))
@@ -486,6 +486,16 @@ def runLauncher(trafficScenarios):
         arrow = "^" if dropdownOpen else "v"
         drawText(arrow, headingFont, muted, (980, 376))
 
+        pygame.draw.circle(screen, (230, 239, 253), (552, 498), 14)
+        drawText("2", statusFont, accent, (552, 498), centered=True)
+        drawText("Next: choose traffic intensity", smallFont, ink, (578, 487))
+        drawText(
+            "Select Low, Medium, or High on the next screen.",
+            smallFont,
+            muted,
+            (578, 513),
+        )
+
         if dropdownOpen:
             optionRect = pygame.Rect(dropdownRect.x, dropdownRect.bottom + 7, dropdownRect.width, 43)
             for index, option in enumerate(options):
@@ -493,7 +503,7 @@ def runLauncher(trafficScenarios):
                 hovered = row.collidepoint(mousePosition)
                 pygame.draw.rect(screen, softBlue if hovered else card, row, border_radius=9)
                 pygame.draw.rect(screen, border, row, width=1, border_radius=8)
-                drawText(option, smallFont, ink, (row.x + 18, row.y + 13))
+                drawText(option, font, ink, (row.x + 18, row.y + 10))
                 isReady = option in ("C-Fixed Signal", "Deep Q-Learning", "Webster Model")
                 status = "READY" if isReady else "COMING SOON"
                 statusColor = (24, 137, 93) if isReady else muted
