@@ -345,7 +345,7 @@ def showModelNotReady(modelName, scenarioName, runDurationSeconds):
 def runLauncher(trafficScenarios):
     displaySurface = pygame.display.set_mode(
         (1400, 800),
-        pygame.FULLSCREEN | pygame.SCALED,
+        pygame.FULLSCREEN,
     )
     pygame.display.set_caption("Adaptive Traffic Management System")
     offsetX = (displaySurface.get_width() - 1100) // 2

@@ -1,3 +1,12 @@
+import sys
+
+if sys.platform == "win32":
+    import ctypes
+
+    user32 = ctypes.windll.user32
+    if not user32.IsProcessDPIAware() and not user32.SetProcessDPIAware():
+        raise OSError("Windows could not enable process DPI awareness.")
+
 import pygame
 
 from models.dqn import runDQNSimulation
