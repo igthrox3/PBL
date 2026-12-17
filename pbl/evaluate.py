@@ -23,6 +23,11 @@ METRICS = (
     ("throughput", "Total throughput"),
 )
 MODEL_LABELS = {
+    "fixed_cycle": "C-Fixed Signal",
+    "dqn": "Deep Q-Learning",
+    "webster": "Webster Model",
+}
+CONSOLE_MODEL_LABELS = {
     "fixed_cycle": "C-Fixed",
     "dqn": "DQN",
     "webster": "Webster",
@@ -108,6 +113,7 @@ def evaluate(
     steps_per_episode=500,
     checkpoint_path=DEFAULT_CHECKPOINT_PATH,
     output_path=DEFAULT_OUTPUT_PATH,
+    show_statistics=True,
 ):
     if n_episodes <= 0:
         raise ValueError("episodes must be greater than zero")
@@ -169,14 +175,20 @@ def evaluate(
                 results["max_queue"].append(metrics["max_queue"])
 
         all_results[scenario_name] = scenario_results
-        _print_scenario_results(scenario_name, scenario_results, n_episodes)
+        if show_statistics:
+            _print_scenario_results(scenario_name, scenario_results, n_episodes)
 
-    _plot_results(all_results, output_path)
+    _plot_results(all_results, output_path, steps_per_run=steps_per_episode)
     return all_results
 
 
 def _print_scenario_results(scenario_name, results, n_episodes):
-    print(f"\n=== {scenario_name.title()} traffic ({n_episodes} episodes) ===")
+    runDescription = (
+        "one run per model"
+        if n_episodes == 1
+        else f"{n_episodes} runs per model"
+    )
+    print(f"\n=== {scenario_name.title()} traffic ({runDescription}) ===")
     print(
         f"{'agent':<8} {'reward':>10} {'avg_queue':>11} "
         f"{'max_queue':>11} {'avg_wait':>10} {'throughput':>12}"
@@ -184,7 +196,7 @@ def _print_scenario_results(scenario_name, results, n_episodes):
     print("-" * 67)
     for model_name, data in results.items():
         print(
-            f"{MODEL_LABELS[model_name]:<8} "
+            f"{CONSOLE_MODEL_LABELS[model_name]:<8} "
             f"{np.mean(data['reward']):>10.1f} "
             f"{np.mean(data['avg_queue']):>11.2f} "
             f"{np.mean(data['max_queue']):>11.1f} "
@@ -200,17 +212,17 @@ def _print_scenario_results(scenario_name, results, n_episodes):
             queue = np.mean(data["avg_queue"])
             improvement = (baseline_queue - queue) / baseline_queue * 100
             print(
-                f"  {MODEL_LABELS[model_name]:<8} "
+                f"  {CONSOLE_MODEL_LABELS[model_name]:<8} "
                 f"{improvement:+6.1f}% queue reduction vs C-Fixed"
             )
 
 
-def _plot_results(all_results, output_path):
+def _plot_results(all_results, output_path, steps_per_run=None):
     import matplotlib.pyplot as plt
 
     scenarios = list(all_results)
     model_names = list(next(iter(all_results.values())))
-    figure, axes = plt.subplots(1, len(METRICS), figsize=(20, 5))
+    figure, axes = plt.subplots(1, len(METRICS), figsize=(11.5, 4.3))
     x = np.arange(len(scenarios))
     bar_width = 0.8 / len(model_names)
     for axis, (key, title) in zip(axes, METRICS):
@@ -237,17 +249,22 @@ def _plot_results(all_results, output_path):
                     fontsize=7,
                 )
         axis.set_xticks(x)
-        axis.set_xticklabels(scenarios)
+        axis.set_xticklabels([scenario.title() for scenario in scenarios])
         axis.set_title(title)
-        axis.set_xlabel("traffic scenario")
+        axis.set_xlabel("Traffic level")
         axis.grid(axis="y", alpha=0.3)
 
-    axes[0].legend(loc="upper left")
-    figure.suptitle("Model comparison across traffic scenarios", fontsize=14)
-    figure.tight_layout()
+    axes[0].legend(loc="upper left", fontsize=8)
+    title = (
+        f"Model comparison ({steps_per_run} seconds per run)"
+        if steps_per_run is not None
+        else "Model comparison across traffic scenarios"
+    )
+    figure.suptitle(title, fontsize=14)
+    figure.tight_layout(rect=(0, 0, 1, 0.92))
     output_path = Path(output_path)
     output_path.parent.mkdir(parents=True, exist_ok=True)
-    figure.savefig(output_path, dpi=120)
+    figure.savefig(output_path, dpi=110)
     plt.close(figure)
     print(f"\nevaluation plot -> {output_path}")
 

@@ -9,13 +9,20 @@ if sys.platform == "win32":
 
 import pygame
 
-from models.dqn import runDQNSimulation
+from evaluate import DEFAULT_OUTPUT_PATH, evaluate
+from models.dqn import DEFAULT_CHECKPOINT_PATH, runDQNSimulation
 from models.fixed_cycle import (
     loadTrafficScenarios,
     runSimulation,
 )
 from models.webster import runWebsterSimulation
-from screens.screens import runDurationSelection, runLauncher, showModelNotReady
+from screens.screens import (
+    runComparisonSetup,
+    runDurationSelection,
+    runLauncher,
+    showComparisonGraph,
+    showModelNotReady,
+)
 
 
 def main():
@@ -25,6 +32,31 @@ def main():
         selectedModel, selectedScenario = runLauncher(trafficScenarios)
         if selectedModel is None:
             return
+        if selectedModel == "Compare all models":
+            comparisonSetup = runComparisonSetup()
+            if comparisonSetup is None:
+                continue
+            selectedDuration, showStatistics = comparisonSetup
+            if not DEFAULT_CHECKPOINT_PATH.is_file():
+                showModelNotReady(
+                    "Deep Q-Learning checkpoint missing",
+                    "all traffic levels",
+                    selectedDuration,
+                )
+                continue
+            comparisonResults = evaluate(
+                n_episodes=1,
+                steps_per_episode=selectedDuration,
+                checkpoint_path=DEFAULT_CHECKPOINT_PATH,
+                output_path=DEFAULT_OUTPUT_PATH,
+                show_statistics=showStatistics,
+            )
+            showComparisonGraph(
+                DEFAULT_OUTPUT_PATH,
+                comparisonResults,
+                showStatistics,
+            )
+            continue
         selectedDuration = runDurationSelection()
         if selectedDuration is None:
             continue

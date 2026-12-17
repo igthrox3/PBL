@@ -302,6 +302,227 @@ def runDurationSelection(titleText="Set simulation duration", maxDurationSeconds
         pygame.display.flip()
         clock.tick(60)
 
+
+def runComparisonSetup():
+    displaySurface = pygame.display.get_surface()
+    clock = pygame.time.Clock()
+    durationText = ""
+    errorMessage = ""
+    showStatistics = False
+    screenWidth, screenHeight = displaySurface.get_size()
+    panelRect = pygame.Rect(0, 0, 1000, 640)
+    panelRect.center = (screenWidth // 2, screenHeight // 2)
+    inputRect = pygame.Rect(panelRect.centerx - 230, panelRect.y + 355, 460, 58)
+    checkboxRect = pygame.Rect(panelRect.centerx - 200, panelRect.y + 480, 24, 24)
+    checkboxLabelRect = pygame.Rect(checkboxRect.right + 12, checkboxRect.y - 2, 420, 28)
+    startRect = pygame.Rect(panelRect.centerx - 190, panelRect.bottom - 72, 180, 48)
+    backRect = pygame.Rect(panelRect.centerx + 10, panelRect.bottom - 72, 180, 48)
+    models = (
+        ("C-Fixed Signal", "Fixed-cycle signal control"),
+        ("Deep Q-Learning", "Trained reinforcement learning"),
+        ("Webster Model", "Adaptive Webster timing"),
+    )
+    backgroundColor = (13, 22, 38)
+    panelColor = (20, 34, 57)
+    inkColor = (250, 252, 255)
+    mutedColor = (169, 186, 208)
+    accentColor = (79, 157, 255)
+    borderColor = (52, 70, 96)
+
+    while True:
+        for event in pygame.event.get():
+            if event.type == pygame.QUIT:
+                pygame.quit()
+                sys.exit()
+            if event.type == pygame.KEYDOWN:
+                if event.key == pygame.K_ESCAPE:
+                    return None
+                if event.key == pygame.K_BACKSPACE:
+                    durationText = durationText[:-1]
+                    errorMessage = ""
+                elif event.key in (pygame.K_RETURN, pygame.K_KP_ENTER):
+                    duration = parseRunDuration(durationText)
+                    if duration is not None:
+                        return duration, showStatistics
+                    errorMessage = durationErrorMessage(None)
+                elif event.unicode in "0123456789" and len(durationText) < 8:
+                    durationText += event.unicode
+                    errorMessage = ""
+            if event.type == pygame.MOUSEBUTTONDOWN and event.button == 1:
+                if checkboxRect.collidepoint(event.pos) or checkboxLabelRect.collidepoint(event.pos):
+                    showStatistics = not showStatistics
+                elif startRect.collidepoint(event.pos):
+                    duration = parseRunDuration(durationText)
+                    if duration is not None:
+                        return duration, showStatistics
+                    errorMessage = durationErrorMessage(None)
+                elif backRect.collidepoint(event.pos):
+                    return None
+
+        mousePosition = pygame.mouse.get_pos()
+        displaySurface.fill(backgroundColor)
+        pygame.draw.rect(displaySurface, (8, 15, 28), panelRect.move(0, 7), border_radius=18)
+        pygame.draw.rect(displaySurface, panelColor, panelRect, border_radius=18)
+
+        title = renderUiText("Compare all models", 32, inkColor, True)
+        displaySurface.blit(title, title.get_rect(center=(panelRect.centerx, panelRect.y + 54)))
+        subtitle = renderUiText(
+            "Run each model once at Low, Medium, and High; duration applies to each run.",
+            16,
+            mutedColor,
+        )
+        displaySurface.blit(subtitle, subtitle.get_rect(center=(panelRect.centerx, panelRect.y + 91)))
+
+        cardWidth = 280
+        cardGap = 30
+        cardsWidth = len(models) * cardWidth + (len(models) - 1) * cardGap
+        cardX = panelRect.centerx - cardsWidth // 2
+        cardY = panelRect.y + 125
+        for index, (modelName, modelDescription) in enumerate(models):
+            modelRect = pygame.Rect(
+                cardX + index * (cardWidth + cardGap),
+                cardY,
+                cardWidth,
+                105,
+            )
+            pygame.draw.rect(displaySurface, (13, 22, 38), modelRect, border_radius=12)
+            pygame.draw.rect(displaySurface, borderColor, modelRect, width=1, border_radius=12)
+            nameText = renderUiText(modelName, 19, inkColor, True)
+            descriptionText = renderUiText(modelDescription, 13, mutedColor)
+            displaySurface.blit(nameText, nameText.get_rect(center=(modelRect.centerx, modelRect.y + 39)))
+            displaySurface.blit(
+                descriptionText,
+                descriptionText.get_rect(center=(modelRect.centerx, modelRect.y + 70)),
+            )
+
+        durationLabel = renderUiText("Simulation duration (seconds)", 16, inkColor, True)
+        displaySurface.blit(
+            durationLabel,
+            durationLabel.get_rect(center=(inputRect.centerx, inputRect.y - 24)),
+        )
+        pygame.draw.rect(displaySurface, (13, 22, 38), inputRect, border_radius=10)
+        pygame.draw.rect(displaySurface, borderColor, inputRect, width=2, border_radius=10)
+        inputLabel = durationText if durationText else "Enter seconds"
+        inputColor = inkColor if durationText else mutedColor
+        inputSurface = renderUiText(inputLabel, 20, inputColor)
+        displaySurface.blit(inputSurface, inputSurface.get_rect(center=inputRect.center))
+
+        pygame.draw.rect(
+            displaySurface,
+            accentColor if showStatistics else borderColor,
+            checkboxRect,
+            width=2,
+            border_radius=4,
+        )
+        if showStatistics:
+            pygame.draw.lines(
+                displaySurface,
+                accentColor,
+                False,
+                (
+                    (checkboxRect.x + 5, checkboxRect.y + 12),
+                    (checkboxRect.x + 10, checkboxRect.y + 17),
+                    (checkboxRect.x + 19, checkboxRect.y + 6),
+                ),
+                3,
+            )
+        checkboxTextColor = inkColor if checkboxRect.collidepoint(mousePosition) else mutedColor
+        checkboxText = renderUiText("Show detailed statistics below the graph", 15, checkboxTextColor)
+        displaySurface.blit(checkboxText, (checkboxLabelRect.x, checkboxLabelRect.y + 4))
+
+        startColor = (29, 92, 199) if startRect.collidepoint(mousePosition) else accentColor
+        backColor = (38, 56, 83) if backRect.collidepoint(mousePosition) else (31, 45, 68)
+        pygame.draw.rect(displaySurface, startColor, startRect, border_radius=10)
+        pygame.draw.rect(displaySurface, backColor, backRect, border_radius=10)
+        startText = renderUiText("Run comparison", 15, (255, 255, 255), True)
+        backText = renderUiText("Back", 15, inkColor, True)
+        displaySurface.blit(startText, startText.get_rect(center=startRect.center))
+        displaySurface.blit(backText, backText.get_rect(center=backRect.center))
+
+        if errorMessage:
+            errorSurface = renderUiText(errorMessage, 14, (255, 125, 135))
+            displaySurface.blit(
+                errorSurface,
+                errorSurface.get_rect(center=(panelRect.centerx, inputRect.bottom + 27)),
+            )
+        drawBrandWatermark(displaySurface)
+        pygame.display.flip()
+        clock.tick(60)
+
+
+def showComparisonGraph(graphPath, results, showStatistics):
+    displaySurface = pygame.display.get_surface()
+    clock = pygame.time.Clock()
+    screenWidth, screenHeight = displaySurface.get_size()
+    graphImage = pygame.image.load(str(graphPath)).convert()
+    graphRect = graphImage.get_rect(center=(screenWidth // 2, 285))
+    backRect = pygame.Rect(screenWidth // 2 - 100, screenHeight - 54, 200, 40)
+    models = (
+        ("fixed_cycle", "C-Fixed Signal"),
+        ("dqn", "Deep Q-Learning"),
+        ("webster", "Webster Model"),
+    )
+    statisticsMetrics = (
+        ("avg_queue", "Avg queue"),
+        ("avg_wait", "Avg wait"),
+        ("max_queue", "Max queue"),
+        ("throughput", "Throughput"),
+    )
+    scenarioResults = tuple(results.values())
+
+    while True:
+        for event in pygame.event.get():
+            if event.type == pygame.QUIT:
+                pygame.quit()
+                sys.exit()
+            if event.type == pygame.KEYDOWN and event.key == pygame.K_ESCAPE:
+                return
+            if (
+                event.type == pygame.MOUSEBUTTONDOWN
+                and event.button == 1
+                and backRect.collidepoint(event.pos)
+            ):
+                return
+
+        displaySurface.fill((13, 22, 38))
+        displaySurface.blit(graphImage, graphRect)
+        if showStatistics:
+            columnXs = (540, 720, 880, 1050, 1230)
+            displaySurface.blit(
+                renderUiText("Model", 13, (169, 186, 208), True),
+                (columnXs[0], 540),
+            )
+            for columnX, (_, metricLabel) in zip(columnXs[1:], statisticsMetrics):
+                header = renderUiText(metricLabel, 13, (169, 186, 208), True)
+                displaySurface.blit(header, header.get_rect(center=(columnX, 540)))
+
+            for row, (modelKey, modelLabel) in enumerate(models):
+                rowY = 572 + row * 28
+                modelText = renderUiText(modelLabel, 14, (250, 252, 255), True)
+                displaySurface.blit(modelText, (columnXs[0], rowY))
+                for columnX, (metricKey, _) in zip(columnXs[1:], statisticsMetrics):
+                    values = [
+                        value
+                        for scenario in scenarioResults
+                        for value in scenario[modelKey][metricKey]
+                    ]
+                    average = sum(values) / len(values)
+                    valueText = renderUiText(f"{average:.2f}", 14, (79, 157, 255), True)
+                    displaySurface.blit(valueText, valueText.get_rect(center=(columnX, rowY + 9)))
+
+        pygame.draw.rect(
+            displaySurface,
+            (79, 157, 255) if backRect.collidepoint(pygame.mouse.get_pos()) else (38, 56, 83),
+            backRect,
+            border_radius=9,
+        )
+        backText = renderUiText("Back to model selection", 14, (255, 255, 255), True)
+        displaySurface.blit(backText, backText.get_rect(center=backRect.center))
+        drawBrandWatermark(displaySurface)
+        pygame.display.flip()
+        clock.tick(60)
+
+
 def durationErrorMessage(maxDurationSeconds):
     if maxDurationSeconds is not None:
         return f"Enter a whole number from 1 to {maxDurationSeconds} seconds."
@@ -380,7 +601,12 @@ def runLauncher(trafficScenarios):
     card = (20, 34, 57)
     border = (52, 70, 96)
     softBlue = (30, 48, 75)
-    options = ["C-Fixed Signal", "Deep Q-Learning", "Webster Model"]
+    options = [
+        "C-Fixed Signal",
+        "Deep Q-Learning",
+        "Webster Model",
+        "Compare all models",
+    ]
     font = pygame.font.SysFont("arial", 18)
     smallFont = pygame.font.SysFont("arial", 15)
     titleFont = pygame.font.SysFont("arial", 35, bold=True)
@@ -446,6 +672,8 @@ def runLauncher(trafficScenarios):
                     dropdownOpen = False
                     if selectedOption is not None:
                         selectedModel = selectedOption
+                        if selectedModel == "Compare all models":
+                            return selectedModel, None
                         scenarioSelectionOpen = True
                 elif dropdownRect.collidepoint(eventPosition):
                     dropdownOpen = True
@@ -538,9 +766,8 @@ def runLauncher(trafficScenarios):
                 pygame.draw.rect(screen, softBlue if hovered else card, row, border_radius=9)
                 pygame.draw.rect(screen, border, row, width=1, border_radius=8)
                 drawText(option, font, ink, (row.x + 18, row.y + 10))
-                isReady = option in ("C-Fixed Signal", "Deep Q-Learning", "Webster Model")
-                status = "READY" if isReady else "COMING SOON"
-                statusColor = (24, 137, 93) if isReady else muted
+                status = "COMPARE" if option == "Compare all models" else "READY"
+                statusColor = accent if option == "Compare all models" else (24, 137, 93)
                 drawText(status, statusFont, statusColor, (row.right - 116, row.y + 15))
 
         if noticeOpen:

@@ -9,14 +9,15 @@
 [![Python version](https://img.shields.io/badge/python-3.1+-blue.svg)](https://www.python.org/downloads/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](https://opensource.org/licenses/MIT)
 
-<h4>A Pygame-based traffic management system with a model-selection launcher and a traffic intersection simulation. The C-Fixed Signal model supports configurable Poisson vehicle arrivals; Deep Q-Learning and Webster are marked as coming soon.</h4>
+<h4>A Pygame-based traffic management system with C-Fixed Signal, Deep Q-Learning, and Webster controllers, plus a model-comparison launcher.</h4>
 
 </div>
 
 -----------------------------------------
 ### Features added:
 
-* `Model selection` - Launch into fullscreen and select C-Fixed Signal, Deep Q-Learning, or Webster, then choose a low, medium, or high traffic scenario and enter a simulation duration. C-Fixed Signal runs the simulation; Deep Q-Learning and Webster show a "Yet to be developed" notice after these selections and return to model selection.
+* `Model selection` - Choose C-Fixed Signal, Deep Q-Learning, or Webster, then select low, medium, or high traffic and enter a simulation duration.
+* `Compare all models` - Run each controller once at each traffic level for the entered number of simulated seconds. The comparison graph is saved to and shown from `checkpoints/model_evaluation.png`; an optional summary table is available below the graph. A trained DQN checkpoint is required.
 * `Poisson arrivals` - Vehicles arrive independently for each approach using Poisson-distributed counts each second. Scenario rates (cars per second for right, down, left, and up travel directions) are editable in `json/traffic_scenarios.json`.
 * `Vehicle counts` - The number of vehicles that have crossed the intersection is displayed adjacent to each traffic signal for each direction.
 * `Live statistics` - Click `Show stats` during the simulation to open a side panel with elapsed time, average arrivals per second, average queue length, average wait, throughput, and vehicles passed. Metrics update once per second using running totals rather than retaining a time-series history.
@@ -153,6 +154,10 @@ saves a comparison chart to `checkpoints/model_evaluation.png`. The DQN model
 must have been trained first. Use `--steps` to change simulated seconds per
 episode, or `--checkpoint` and `--output` to select different model and chart
 paths. It does not open or modify the simulation screens.
+
+The launcher's `Compare all models` option runs one comparison per model and
+traffic level using the duration entered on its setup screen, then displays the
+same chart. It does not ask for an episode count.
 
 Plot the metrics saved during training:
 

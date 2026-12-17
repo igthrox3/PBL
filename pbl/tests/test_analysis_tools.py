@@ -110,12 +110,15 @@ class AnalysisToolsTests(unittest.TestCase):
             chart = directory / "evaluation.png"
             DQNAgent(state_dim=13, n_actions=3).save(checkpoint)
 
-            results = evaluate(
-                n_episodes=1,
-                steps_per_episode=20,
-                checkpoint_path=checkpoint,
-                output_path=chart,
-            )
+            with patch("evaluate._print_scenario_results") as printSummary:
+                results = evaluate(
+                    n_episodes=1,
+                    steps_per_episode=20,
+                    checkpoint_path=checkpoint,
+                    output_path=chart,
+                    show_statistics=False,
+                )
+            printSummary.assert_not_called()
 
             self.assertEqual(set(results), {"low", "medium", "high"})
             expected_models = {"fixed_cycle", "dqn", "webster"}
