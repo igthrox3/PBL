@@ -41,8 +41,6 @@ simulation.py           # Backward-compatible launcher
  <img height=150px src="./stats.png" alt="Stats">
 </p>
 
-Find a step-by-step guide to build this simulation [here](https://towardsdatascience.com/traffic-intersection-simulation-using-pygame-689d6bd7687a).
-
 ------------------------------------------
 ### Demo
 
@@ -60,17 +58,11 @@ The video below shows the final output of the simulation.
 ------------------------------------------
 ### Installation
 
- * Step I: Clone the Repository
+ * Step I: Install the required packages
 ```sh
-      $ git clone https://github.com/mihir-m-gandhi/Traffic-Intersection-Simulation-with-Stats
-```
-  * Step II: Install the required packages
-```sh
-      # On the terminal, move into Traffic-Intersection-Simulation-with-Stats directory
-      $ cd Traffic-Intersection-Simulation-with-Stats
       $ python -m pip install -r requirements.txt
 ```
-* Step III: Run the code to open the model-selection screen
+* Step II: Run the code to open the model-selection screen
 ```sh
       # Start the application
       $ python main.py
@@ -186,11 +178,6 @@ and `training_diagnostics.png` under the audit's `analysis/` directory. The
 optional evaluation text report compares DQN with C-Fixed and Webster.
 `--window N` changes the number of per-scenario episodes in each trend window.
 The flags are investigation leads, not automatic proof of a root cause.
-
-------------------------------------------
-### Author
-
-Mihir Gandhi - [mihir-m-gandhi](https://github.com/mihir-m-gandhi)
 
 ------------------------------------------
 ### License
