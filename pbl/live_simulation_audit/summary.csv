@@ -7,3 +7,4 @@ run_number,timestamp,model,scenario,duration_seconds,elapsed_seconds,avg_arrival
 6,2026-12-17 15:26:03,Deep Q-Learning,High,600,600,1.19,20.07,20.7,0.93,558,168,97,184,109,6_deep_q_learning_high_600s.png,6_deep_q_learning_high_600s.txt
 7,2026-12-17 15:54:38,Deep Q-Learning,High,600,600,1.16,21.93,23.1,0.91,548,183,94,171,100,7_deep_q_learning_high_600s.png,7_deep_q_learning_high_600s.txt
 8,2026-12-17 16:31:24,Deep Q-Learning,High,600,600,1.15,27.30,29.9,0.85,509,159,111,159,80,8_deep_q_learning_high_600s.png,8_deep_q_learning_high_600s.txt
+9,2026-12-17 16:35:40,Deep Q-Learning,High,1,1,2.00,0.00,0.0,0.00,0,0,0,0,0,9_deep_q_learning_high_1s.png,9_deep_q_learning_high_1s.txt
