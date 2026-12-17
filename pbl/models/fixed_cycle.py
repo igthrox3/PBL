@@ -754,6 +754,7 @@ def runSimulation(
     )
     showLiveStats = False
     statsButtonRect = pygame.Rect(0, 0, 190, 46)
+    backButtonRect = pygame.Rect(24, 112, 110, 42)
     speedPanelRect = pygame.Rect(24, 24, 250, 76)
     speedTrackRect = speedSliderTrack(speedPanelRect)
     draggingSpeed = False
@@ -788,12 +789,15 @@ def runSimulation(
         )
         for event in pygame.event.get():
             if event.type == pygame.QUIT:
-                showStats()
                 pygame.quit()
                 sys.exit()
+            if event.type == pygame.KEYDOWN and event.key == pygame.K_ESCAPE:
+                return "launcher"
             if event.type == pygame.MOUSEBUTTONDOWN and event.button == 1:
                 if statsButtonRect.collidepoint(event.pos):
                     showLiveStats = not showLiveStats
+                elif backButtonRect.collidepoint(event.pos):
+                    return "launcher"
                 elif speedPanelRect.collidepoint(event.pos):
                     draggingSpeed = True
                     simulationSpeedMultiplier = updateSpeedFromMouse(
@@ -869,6 +873,16 @@ def runSimulation(
             speedTrackRect,
             simulationSpeedMultiplier,
         )
+        backHover = backButtonRect.collidepoint(pygame.mouse.get_pos())
+        pygame.draw.rect(
+            displaySurface,
+            (46, 125, 240) if backHover else (20, 34, 57),
+            backButtonRect,
+            border_radius=10,
+        )
+        backFont = pygame.font.SysFont("segoeui", 15, bold=True)
+        backLabel = backFont.render("Back", True, (255, 255, 255))
+        displaySurface.blit(backLabel, backLabel.get_rect(center=backButtonRect.center))
         pygame.display.flip()
 
     finalMetrics = getStatsMetrics(liveStats)
@@ -885,7 +899,7 @@ def runSimulation(
     )
 
     pygame.display.set_caption("SIMULATION COMPLETE")
-    drawFinalStats(
+    actionRects = drawFinalStats(
         displaySurface,
         finalMetrics,
         trafficScenario["label"],
@@ -912,12 +926,20 @@ def runSimulation(
     summaryClock = pygame.time.Clock()
     while True:
         for event in pygame.event.get():
-            if event.type == pygame.QUIT or (
-                event.type == pygame.KEYDOWN and event.key == pygame.K_ESCAPE
-            ):
+            if event.type == pygame.QUIT:
                 pygame.quit()
                 sys.exit()
-        drawFinalStats(
+            if event.type == pygame.KEYDOWN:
+                if event.key == pygame.K_ESCAPE:
+                    return "launcher"
+            if event.type == pygame.MOUSEBUTTONDOWN and event.button == 1:
+                if actionRects[0].collidepoint(event.pos):
+                    return "launcher"
+                if actionRects[1].collidepoint(event.pos):
+                    return "rerun"
+                if actionRects[2].collidepoint(event.pos):
+                    return "exit"
+        actionRects = drawFinalStats(
             displaySurface,
             finalMetrics,
             trafficScenario["label"],

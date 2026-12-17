@@ -245,7 +245,7 @@ def runWebsterSimulation(scenarioName, runDurationSeconds):
         baseArrivalRates=trafficScenario["arrivals_per_second"],
         saturationFlow=saturationFlow,
     )
-    runSimulation(
+    return runSimulation(
         scenarioName,
         runDurationSeconds,
         modelLabel="Webster Model",

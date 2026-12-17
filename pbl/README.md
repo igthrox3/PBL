@@ -22,7 +22,7 @@
 * `Live statistics` - Click `Show stats` during the simulation to open a side panel with elapsed time, average arrivals per second, average queue length, average wait, throughput, and vehicles passed. Metrics update once per second using running totals rather than retaining a time-series history.
 * `Simulation speed` - Drag the speed slider in the upper-left corner to run the simulation from 1x to 30x speed (default 1x). Signal phases, Poisson arrivals, elapsed time, live statistics, and vehicle movement all advance together; rendering remains capped at 60 FPS.
 * `Time Elapsed` - The time elapsed since the start of the simulation is displayed at the top right.
-* `Simulation duration and results` - Enter a positive duration in simulated seconds before starting. When the run completes, the application stays open on a final-statistics page; close the window or press Esc to exit.
+* `Simulation duration and results` - Enter a positive duration in simulated seconds before starting. Use Back to return to setup at any stage. When the run completes, choose Back to setup, Run again, or Exit from the final-statistics page.
 * `Printing timers on Terminal` - The timer values of all signals are printed about once per real-world second, even when the simulation is fast-forwarded.
 * `Printing cumulative statistics` - Statistics like direction-wise vehicle counts, total vehicles, and simulation time are printed on the Terminal at the end of the simulation, as shown in the image below.
 

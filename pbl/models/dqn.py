@@ -487,7 +487,7 @@ def runDQNSimulation(
             scenarioName,
             runDurationSeconds,
         )
-        return
+        return "launcher"
 
     agent = DQNAgent(state_dim=13, n_actions=N_ACTIONS)
     agent.load(ckpt)
@@ -495,7 +495,7 @@ def runDQNSimulation(
     print(f"[DQN] Loaded trained checkpoint from {ckpt}")
 
     controller = DynamicDQNController(agent=agent)
-    runSimulation(
+    return runSimulation(
         scenarioName,
         runDurationSeconds,
         modelLabel="Deep Q-Learning",

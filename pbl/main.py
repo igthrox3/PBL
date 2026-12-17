@@ -14,22 +14,33 @@ def main():
     trafficScenarios = loadTrafficScenarios()
     while True:
         selectedModel, selectedScenario = runLauncher(trafficScenarios)
-        if selectedModel == "C-Fixed Signal":
-            selectedDuration = runDurationSelection()
-            runSimulation(selectedScenario, selectedDuration)
-        elif selectedModel == "Webster Model":
-            selectedDuration = runDurationSelection()
-            runWebsterSimulation(selectedScenario, selectedDuration)
-        elif selectedModel == "Deep Q-Learning":
-            selectedDuration = runDurationSelection()
-            runDQNSimulation(selectedScenario, selectedDuration)
-        else:
-            selectedDuration = runDurationSelection()
-            showModelNotReady(
-                selectedModel,
-                selectedScenario,
-                selectedDuration,
-            )
+        if selectedModel is None:
+            return
+        selectedDuration = runDurationSelection()
+        if selectedDuration is None:
+            continue
+
+        while True:
+            if selectedModel == "C-Fixed Signal":
+                action = runSimulation(selectedScenario, selectedDuration)
+            elif selectedModel == "Webster Model":
+                action = runWebsterSimulation(selectedScenario, selectedDuration)
+            elif selectedModel == "Deep Q-Learning":
+                action = runDQNSimulation(selectedScenario, selectedDuration)
+            else:
+                action = showModelNotReady(
+                    selectedModel,
+                    selectedScenario,
+                    selectedDuration,
+                )
+
+            if action in ("launcher", None):
+                break
+            if action == "exit":
+                pygame.quit()
+                return
+            if action == "rerun":
+                continue
 
 
 if __name__ == "__main__":

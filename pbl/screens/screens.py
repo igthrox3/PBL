@@ -126,11 +126,33 @@ def drawFinalStats(
             savedText.get_rect(center=(screenWidth // 2, screenHeight - 72)),
         )
 
-    instruction = renderUiText("Press Esc or close the window to exit.", 15, mutedColor)
-    displaySurface.blit(
-        instruction,
-        instruction.get_rect(center=(screenWidth // 2, screenHeight - 44)),
-    )
+    buttonY = screenHeight - 54
+    buttonWidth = 190
+    buttonGap = 14
+    totalWidth = buttonWidth * 3 + buttonGap * 2
+    buttonX = (screenWidth - totalWidth) // 2
+    backRect = pygame.Rect(buttonX, buttonY, buttonWidth, 44)
+    rerunRect = pygame.Rect(buttonX + buttonWidth + buttonGap, buttonY, buttonWidth, 44)
+    exitRect = pygame.Rect(buttonX + (buttonWidth + buttonGap) * 2, buttonY, buttonWidth, 44)
+    mousePosition = pygame.mouse.get_pos()
+
+    for rect, label, fillColor in (
+        (backRect, "Back to setup", (20, 34, 57)),
+        (rerunRect, "Run again", accentColor),
+        (exitRect, "Exit", (61, 72, 91)),
+    ):
+        hoverFill = tuple(min(255, value + 12) for value in fillColor)
+        pygame.draw.rect(
+            displaySurface,
+            hoverFill if rect.collidepoint(mousePosition) else fillColor,
+            rect,
+            width=0 if rect.collidepoint(mousePosition) else 1,
+            border_radius=10,
+        )
+        buttonText = renderUiText(label, 15, (255, 255, 255), True)
+        displaySurface.blit(buttonText, buttonText.get_rect(center=rect.center))
+
+    return backRect, rerunRect, exitRect
 
 def speedSliderTrack(panelRect):
     return pygame.Rect(panelRect.x + 18, panelRect.y + 57, panelRect.width - 36, 6)
@@ -194,6 +216,7 @@ def runDurationSelection(titleText="Set simulation duration", maxDurationSeconds
     panelRect.center = (screenWidth // 2, screenHeight // 2)
     inputRect = pygame.Rect(panelRect.x + 72, panelRect.y + 156, 456, 62)
     startRect = pygame.Rect(panelRect.x + 155, panelRect.y + 268, 290, 56)
+    backRect = pygame.Rect(panelRect.x + 18, panelRect.y + 18, 90, 38)
     subtitleText = (
         f"200 vehicles are preloaded per minute (up to {maxDurationSeconds} seconds)."
         if maxDurationSeconds is not None
@@ -207,8 +230,7 @@ def runDurationSelection(titleText="Set simulation duration", maxDurationSeconds
                 sys.exit()
             if event.type == pygame.KEYDOWN:
                 if event.key == pygame.K_ESCAPE:
-                    pygame.quit()
-                    sys.exit()
+                    return None
                 if event.key == pygame.K_BACKSPACE:
                     durationText = durationText[:-1]
                     errorMessage = ""
@@ -230,9 +252,16 @@ def runDurationSelection(titleText="Set simulation duration", maxDurationSeconds
                     ):
                         return duration
                     errorMessage = durationErrorMessage(maxDurationSeconds)
+                elif backRect.collidepoint(event.pos):
+                    return None
 
         displaySurface.fill(backgroundColor)
         pygame.draw.rect(displaySurface, card, panelRect, border_radius=22)
+        backColor = (29, 92, 199) if backRect.collidepoint(pygame.mouse.get_pos()) else (232, 238, 246)
+        backTextColor = (255, 255, 255) if backRect.collidepoint(pygame.mouse.get_pos()) else ink
+        pygame.draw.rect(displaySurface, backColor, backRect, border_radius=9)
+        backText = renderUiText("Back", 15, backTextColor, True)
+        displaySurface.blit(backText, backText.get_rect(center=backRect.center))
         title = renderUiText(titleText, 26 if len(titleText) > 24 else 30, ink, True)
         displaySurface.blit(title, title.get_rect(center=(panelRect.centerx, panelRect.y + 68)))
         subtitle = renderUiText(subtitleText, 15 if maxDurationSeconds is not None else 17, muted)
@@ -451,11 +480,6 @@ def runLauncher(trafficScenarios):
         drawText("Select a model", headingFont, ink, (530, 244))
         drawText("Choose a traffic level after selecting a model.", smallFont, muted, (530, 280))
 
-        availableRect = pygame.Rect(530, 315, 144, 25)
-        pygame.draw.rect(screen, (230, 247, 239), availableRect, border_radius=12)
-        pygame.draw.circle(screen, (39, 164, 111), (545, 327), 4)
-        drawText("3 MODELS AVAILABLE", statusFont, (36, 130, 91), (555, 320))
-
         pygame.draw.rect(screen, (255, 255, 255), dropdownRect, border_radius=12)
         pygame.draw.rect(screen, accent if dropdownOpen else border, dropdownRect, width=2, border_radius=12)
         drawText(selectedModel or "Choose a model", font, ink, (552, 379))
@@ -475,7 +499,7 @@ def runLauncher(trafficScenarios):
                 statusColor = (24, 137, 93) if isReady else muted
                 drawText(status, statusFont, statusColor, (row.right - 116, row.y + 15))
 
-        drawText("All 3 models are ready to run.", smallFont, muted, (530, 640))
+        drawText("SOFTWARE DEVELOPED BY SJEC STUDENTS", statusFont, (146, 161, 181), (58, 716))
 
         if noticeOpen:
             overlay = pygame.Surface(screen.get_size(), pygame.SRCALPHA)
