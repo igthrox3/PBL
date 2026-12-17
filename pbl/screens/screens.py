@@ -69,6 +69,7 @@ def drawLiveStats(
     buttonLabel = "Hide stats" if showStats else "Show stats"
     buttonText = renderUiText(buttonLabel, 16, (255, 255, 255), True)
     displaySurface.blit(buttonText, buttonText.get_rect(center=toggleRect.center))
+    drawBrandWatermark(displaySurface)
 
 def drawFinalStats(
     displaySurface,
@@ -152,6 +153,7 @@ def drawFinalStats(
         buttonText = renderUiText(label, 15, (255, 255, 255), True)
         displaySurface.blit(buttonText, buttonText.get_rect(center=rect.center))
 
+    drawBrandWatermark(displaySurface)
     return backRect, rerunRect, exitRect
 
 def speedSliderTrack(panelRect):
@@ -195,6 +197,17 @@ def getUiFont(size, bold=False):
 def renderUiText(text, size, color, bold=False):
     return getUiFont(size, bold).render(text, True, color)
 
+
+def drawBrandWatermark(displaySurface):
+    watermark = renderUiText("SJEC", 13, (137, 155, 178), True)
+    displaySurface.blit(
+        watermark,
+        watermark.get_rect(
+            bottomright=(displaySurface.get_width() - 20, displaySurface.get_height() - 14)
+        ),
+    )
+
+
 def parseRunDuration(value):
     if not value or not value.isascii() or not value.isdigit():
         return None
@@ -206,11 +219,12 @@ def runDurationSelection(titleText="Set simulation duration", maxDurationSeconds
     clock = pygame.time.Clock()
     durationText = ""
     errorMessage = ""
-    backgroundColor = (246, 248, 252)
-    ink = (26, 39, 61)
-    muted = (112, 126, 148)
-    accent = (39, 112, 228)
-    card = (255, 255, 255)
+    backgroundColor = (13, 22, 38)
+    ink = (250, 252, 255)
+    muted = (169, 186, 208)
+    accent = (79, 157, 255)
+    card = (20, 34, 57)
+    border = (52, 70, 96)
     screenWidth, screenHeight = displaySurface.get_size()
     panelRect = pygame.Rect(0, 0, 600, 400)
     panelRect.center = (screenWidth // 2, screenHeight // 2)
@@ -256,9 +270,10 @@ def runDurationSelection(titleText="Set simulation duration", maxDurationSeconds
                     return None
 
         displaySurface.fill(backgroundColor)
-        pygame.draw.rect(displaySurface, card, panelRect, border_radius=22)
-        backColor = (29, 92, 199) if backRect.collidepoint(pygame.mouse.get_pos()) else (232, 238, 246)
-        backTextColor = (255, 255, 255) if backRect.collidepoint(pygame.mouse.get_pos()) else ink
+        pygame.draw.rect(displaySurface, (8, 15, 28), panelRect.move(0, 7), border_radius=18)
+        pygame.draw.rect(displaySurface, card, panelRect, border_radius=18)
+        backColor = (29, 92, 199) if backRect.collidepoint(pygame.mouse.get_pos()) else (38, 56, 83)
+        backTextColor = (255, 255, 255)
         pygame.draw.rect(displaySurface, backColor, backRect, border_radius=9)
         backText = renderUiText("Back", 15, backTextColor, True)
         displaySurface.blit(backText, backText.get_rect(center=backRect.center))
@@ -266,8 +281,8 @@ def runDurationSelection(titleText="Set simulation duration", maxDurationSeconds
         displaySurface.blit(title, title.get_rect(center=(panelRect.centerx, panelRect.y + 68)))
         subtitle = renderUiText(subtitleText, 15 if maxDurationSeconds is not None else 17, muted)
         displaySurface.blit(subtitle, subtitle.get_rect(center=(panelRect.centerx, panelRect.y + 111)))
-        pygame.draw.rect(displaySurface, (255, 255, 255), inputRect, border_radius=10)
-        pygame.draw.rect(displaySurface, accent, inputRect, width=2, border_radius=10)
+        pygame.draw.rect(displaySurface, (13, 22, 38), inputRect, border_radius=10)
+        pygame.draw.rect(displaySurface, border, inputRect, width=2, border_radius=10)
         shownText = durationText if durationText else "Enter seconds"
         inputColor = ink if durationText else muted
         inputSurface = renderUiText(shownText, 21, inputColor)
@@ -283,6 +298,7 @@ def runDurationSelection(titleText="Set simulation duration", maxDurationSeconds
                 errorSurface,
                 errorSurface.get_rect(center=(panelRect.centerx, panelRect.bottom - 23)),
             )
+        drawBrandWatermark(displaySurface)
         pygame.display.flip()
         clock.tick(60)
 
@@ -298,7 +314,7 @@ def showModelNotReady(modelName, scenarioName, runDurationSeconds):
     panelColor = (20, 34, 57)
     mutedColor = (169, 186, 208)
     valueColor = (250, 252, 255)
-    accentColor = (39, 112, 228)
+    accentColor = (79, 157, 255)
     panelRect = pygame.Rect(0, 0, 620, 350)
     panelRect.center = displaySurface.get_rect().center
     buttonRect = pygame.Rect(0, 0, 260, 54)
@@ -320,7 +336,8 @@ def showModelNotReady(modelName, scenarioName, runDurationSeconds):
                 return
 
         displaySurface.fill(backgroundColor)
-        pygame.draw.rect(displaySurface, panelColor, panelRect, border_radius=22)
+        pygame.draw.rect(displaySurface, (8, 15, 28), panelRect.move(0, 7), border_radius=18)
+        pygame.draw.rect(displaySurface, panelColor, panelRect, border_radius=18)
         title = renderUiText("Yet to be developed", 32, valueColor, True)
         displaySurface.blit(title, title.get_rect(center=(panelRect.centerx, panelRect.y + 72)))
         modelText = renderUiText(modelName, 22, (79, 157, 255), True)
@@ -339,6 +356,7 @@ def showModelNotReady(modelName, scenarioName, runDurationSeconds):
         pygame.draw.rect(displaySurface, buttonColor, buttonRect, border_radius=11)
         buttonText = renderUiText("Back to model selection", 16, (255, 255, 255), True)
         displaySurface.blit(buttonText, buttonText.get_rect(center=buttonRect.center))
+        drawBrandWatermark(displaySurface)
         pygame.display.flip()
         clock.tick(60)
 
@@ -435,10 +453,11 @@ def runLauncher(trafficScenarios):
         displaySurface.fill(background)
         screen.fill(background)
 
-        sidebarRect = pygame.Rect(0, 0, 410, 760)
-        pygame.draw.rect(screen, (17, 31, 51), sidebarRect, border_radius=20)
+        sidebarRect = pygame.Rect(0, 18, 410, 700)
+        pygame.draw.rect(screen, (8, 15, 28), sidebarRect.move(5, 6), border_radius=18)
+        pygame.draw.rect(screen, (20, 34, 57), sidebarRect, border_radius=16)
         screen.set_clip(sidebarRect)
-        pygame.draw.circle(screen, (31, 53, 86), (360, 55), 132)
+        pygame.draw.circle(screen, (31, 53, 86), (360, 73), 132)
         pygame.draw.circle(screen, (25, 45, 75), (30, 690), 152)
         pygame.draw.rect(screen, accent, (45, 39, 40, 40), border_radius=11)
         pygame.draw.circle(screen, (255, 255, 255), (65, 59), 10, width=3)
@@ -486,7 +505,7 @@ def runLauncher(trafficScenarios):
             pygame.draw.circle(screen, color, (99, y), 8)
         drawText("Live intersection view", smallFont, (250, 252, 255), (154, 573))
         drawText("Choose a model to get started", smallFont, (169, 186, 208), (154, 599))
-        drawText("SOFTWARE DEVELOPED BY SJEC STUDENTS", statusFont, (169, 186, 208), (46, 710))
+        drawText("SOFTWARE DEVELOPED BY SJEC STUDENTS", statusFont, (169, 186, 208), (46, 681))
         screen.set_clip(None)
 
         drawText("MODEL SELECTION", statusFont, accent, (450, 78))
@@ -494,8 +513,8 @@ def runLauncher(trafficScenarios):
         drawText("Select a signal-control model for your simulation.", smallFont, muted, (452, 151))
 
         panelRect = pygame.Rect(440, 195, 540, 475)
-        pygame.draw.rect(screen, (8, 15, 28), panelRect.move(0, 7), border_radius=20)
-        pygame.draw.rect(screen, card, panelRect, border_radius=20)
+        pygame.draw.rect(screen, (8, 15, 28), panelRect.move(0, 7), border_radius=16)
+        pygame.draw.rect(screen, card, panelRect, border_radius=16)
         drawText("Select a model", headingFont, ink, (480, 230))
         drawText("Choose a traffic level after selecting a model.", smallFont, muted, (480, 266))
 
@@ -509,16 +528,6 @@ def runLauncher(trafficScenarios):
             False,
             ((910, chevronY), (916, chevronY + 6), (922, chevronY)),
             2,
-        )
-
-        pygame.draw.circle(screen, (31, 53, 86), (500, 482), 14)
-        drawText("2", statusFont, accent, (500, 482), centered=True)
-        drawText("Next: choose traffic intensity", smallFont, ink, (524, 471))
-        drawText(
-            "Select Low, Medium, or High on the next screen.",
-            smallFont,
-            muted,
-            (524, 497),
         )
 
         if dropdownOpen:
@@ -567,8 +576,9 @@ def runLauncher(trafficScenarios):
                     buttonRect.center,
                     centered=True,
                 )
-            pygame.draw.rect(screen, (242, 245, 249), scenarioBackRect, border_radius=9)
-            drawText("Back", smallFont, muted, scenarioBackRect.center, centered=True)
+            pygame.draw.rect(screen, (38, 56, 83), scenarioBackRect, border_radius=9)
+            drawText("Back", smallFont, ink, scenarioBackRect.center, centered=True)
 
+        drawBrandWatermark(screen)
         pygame.display.flip()
         clock.tick(60)
