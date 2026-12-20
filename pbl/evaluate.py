@@ -210,17 +210,43 @@ def _print_scenario_results(scenario_name, results, n_episodes):
             f"{np.mean(data['throughput']):>12.1f}"
         )
 
-    baseline_queue = np.mean(results["fixed_cycle"]["avg_queue"])
-    if baseline_queue > 0:
-        for model_name, data in results.items():
-            if model_name == "fixed_cycle":
-                continue
-            queue = np.mean(data["avg_queue"])
-            improvement = (baseline_queue - queue) / baseline_queue * 100
-            print(
-                f"  {CONSOLE_MODEL_LABELS[model_name]:<8} "
-                f"{improvement:+6.1f}% queue reduction vs C-Fixed"
-            )
+    webster_queue = np.mean(results["webster"]["avg_queue"])
+    if webster_queue > 0:
+        dqn_queue = np.mean(results["dqn"]["avg_queue"])
+        dqn_improvement = (
+            (webster_queue - dqn_queue) / webster_queue * 100
+        )
+        print(
+            f"  {CONSOLE_MODEL_LABELS['dqn']:<8} "
+            f"{dqn_improvement:+6.1f}% queue reduction vs Webster"
+        )
+
+    fixed_queue = np.mean(results["fixed_cycle"]["avg_queue"])
+    if fixed_queue > 0:
+        webster_queue = np.mean(results["webster"]["avg_queue"])
+        webster_improvement = (
+            (fixed_queue - webster_queue) / fixed_queue * 100
+        )
+        print(
+            f"  {CONSOLE_MODEL_LABELS['webster']:<8} "
+            f"{webster_improvement:+6.1f}% queue reduction vs C-Fixed"
+        )
+
+
+def ask_show_bar_values():
+    while True:
+        try:
+            answer = input(
+                "Show numbers above the graph bars? [Y/n]: "
+            ).strip().lower()
+        except EOFError:
+            return True
+
+        if answer in ("", "y", "yes"):
+            return True
+        if answer in ("n", "no"):
+            return False
+        print("Please enter y or n.")
 
 
 def _plot_results(
@@ -311,10 +337,30 @@ if __name__ == "__main__":
         default=DEFAULT_OUTPUT_PATH,
         help="evaluation chart output path",
     )
+    bar_values = parser.add_mutually_exclusive_group()
+    bar_values.add_argument(
+        "--show-bar-values",
+        dest="show_bar_values",
+        action="store_true",
+        help="show numbers above graph bars",
+    )
+    bar_values.add_argument(
+        "--hide-bar-values",
+        dest="show_bar_values",
+        action="store_false",
+        help="hide numbers above graph bars",
+    )
+    parser.set_defaults(show_bar_values=None)
     args = parser.parse_args()
+    show_bar_values = (
+        args.show_bar_values
+        if args.show_bar_values is not None
+        else ask_show_bar_values()
+    )
     evaluate(
         n_episodes=args.episodes,
         steps_per_episode=args.steps,
         checkpoint_path=args.checkpoint,
         output_path=args.output,
+        show_bar_values=show_bar_values,
     )

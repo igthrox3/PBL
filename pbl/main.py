@@ -24,7 +24,6 @@ from screens.screens import (
     showModelNotReady,
 )
 
-
 def main():
     pygame.init()
     trafficScenarios = loadTrafficScenarios()

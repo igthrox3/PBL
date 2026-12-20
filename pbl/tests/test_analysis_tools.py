@@ -7,12 +7,55 @@ import matplotlib.pyplot as plt
 import numpy as np
 
 from analyze_dqn_audit import analyze_audit
-from evaluate import _plot_results, evaluate
+from evaluate import (
+    _plot_results,
+    _print_scenario_results,
+    ask_show_bar_values,
+    evaluate,
+)
 from models.dqn import DQNAgent
 from plot_training import plot
 
 
 class AnalysisToolsTests(unittest.TestCase):
+    def test_evaluation_queue_reduction_references_dqn_to_webster(self):
+        results = {
+            "fixed_cycle": {
+                "reward": [0],
+                "avg_queue": [10],
+                "avg_wait": [1],
+                "throughput": [100],
+                "max_queue": [20],
+            },
+            "dqn": {
+                "reward": [0],
+                "avg_queue": [4],
+                "avg_wait": [1],
+                "throughput": [100],
+                "max_queue": [10],
+            },
+            "webster": {
+                "reward": [0],
+                "avg_queue": [5],
+                "avg_wait": [1],
+                "throughput": [100],
+                "max_queue": [12],
+            },
+        }
+        output = StringIO()
+        with redirect_stdout(output):
+            _print_scenario_results("low", results, 1)
+
+        self.assertIn("DQN     +20.0% queue reduction vs Webster", output.getvalue())
+        self.assertIn("Webster +50.0% queue reduction vs C-Fixed", output.getvalue())
+        self.assertNotIn("DQN     +60.0%", output.getvalue())
+
+    def test_bar_value_prompt_accepts_yes_and_no(self):
+        with patch("builtins.input", side_effect=["y", "n", ""]):
+            self.assertTrue(ask_show_bar_values())
+            self.assertFalse(ask_show_bar_values())
+            self.assertTrue(ask_show_bar_values())
+
     def test_audit_analysis_writes_trends_plot_and_evaluation_findings(self):
         with tempfile.TemporaryDirectory() as temporary_directory:
             directory = Path(temporary_directory)
