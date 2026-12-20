@@ -1,0 +1,19 @@
+=== Live Simulation Report #14 ===
+Timestamp      : 2026-12-18 10:59:14
+Model          : Webster Model
+Scenario       : High traffic
+Target Duration: 600 s
+
+--- Final Statistics ---
+Elapsed time          : 600 s
+Average arrivals      : 1.15 /s
+Average queue         : 30.52 vehicles
+Average wait          : 32.8 s / vehicle
+Throughput            : 0.83 /s
+Total vehicles passed : 497
+
+--- Direction-wise Summary ---
+right  | passed:  163 | avg_queue:  5.93 | avg_wait:  21.5 s
+down   | passed:  102 | avg_queue:  6.64 | avg_wait:  38.4 s
+left   | passed:  154 | avg_queue:  9.73 | avg_wait:  30.3 s
+up     | passed:   78 | avg_queue:  8.22 | avg_wait:  53.7 s
